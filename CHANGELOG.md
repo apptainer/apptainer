@@ -46,6 +46,13 @@ Changes since 1.6.x
   particular, note that APPTAINER_BIND is now ignored when running a build
   command.
 - Update minimum go to 1.27.
+- Allow `dev` and `suid` mount options on `bind path` entries in
+  apptainer.conf, as `bind path = <src>[:<dst>[:<options>]]`. An empty
+  destination is the same as the source, e.g. `bind path = /opt/tools::dev`.
+  `dev` and `suid` stop Apptainer from adding `nodev` and `nosuid` to that bind.
+  Flags already set on the host mount are kept, with a warning. `apptainer
+  confgen` now warns when it converts a configuration that sets `trusted bind
+  paths = yes` (from SingularityCE).
 
 ## v1.6.x changes
 
