@@ -11,7 +11,7 @@ if [[ $OS_TYPE == *suse* ]]; then
   zypper install -y --replacefiles --allow-downgrade -t pattern devel_basis
   zypper install -y --allow-downgrade \
     libseccomp-devel libtalloc-devel libattr-devel libuuid-devel openssl-devel \
-    libprotobuf-c-devel fakeroot cryptsetup sysuser-tools \
+    libprotobuf-c-devel libuuid-devel fakeroot cryptsetup sysuser-tools \
     diffutils wget which git
   zypper install -y gcc-c++
   if zypper search libsubid-devel; then
@@ -36,7 +36,7 @@ else
     dnf --enablerepo=devel install -y shadow-utils-subid-devel
   fi
   dnf install -y libseccomp-devel libtalloc-devel libattr-devel \
-    'pkgconfig(libprotobuf-c)' fakeroot cryptsetup wget git
+    'pkgconfig(libprotobuf-c)' libuuid-devel fakeroot cryptsetup wget git
   dnf install -y rpm-build golang
   dnf install -y autoconf automake libtool fuse3-devel libarchive-devel \
     zlib-devel lzo-devel lz4-devel xz-devel libzstd-devel

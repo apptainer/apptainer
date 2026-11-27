@@ -4,6 +4,7 @@
 apptainer-*.tar.gz
 archivemount-*
 e2fsprogs-*
+erofs-utils-*
 fuse-overlayfs-*
 gocryptfs[_-]*
 PRoot-*
