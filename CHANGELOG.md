@@ -9,6 +9,8 @@ For older changes see the [archived Singularity change log](https://github.com/a
 
 Changes since 1.6.x
 
+- Bundle erofs-utils (including erofsfuse) with Apptainer, for handling images
+  in the erofs format. They are similar to squashfs-tools for squashfs format.
 - Support administrator drop-ins in `/etc/apptainer/conf.d/*.conf`. Apptainer
   reads them in filename order after `apptainer.conf`. The last file that
   sets a directive supplies all its values. An empty assignment clears
