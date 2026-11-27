@@ -23,7 +23,8 @@ install_packages() {
 		fuse3-dev fuse3-static libarchive-dev libarchive-static \
 		acl-dev acl-static expat-dev expat-static \
 		openssl-dev openssl-libs-static talloc-dev talloc-static \
-		bsd-compat-headers protobuf-c-dev libseccomp-dev libseccomp-static
+		bsd-compat-headers protobuf-c-dev util-linux-dev \
+		libseccomp-dev libseccomp-static
 }
 
 build() {
