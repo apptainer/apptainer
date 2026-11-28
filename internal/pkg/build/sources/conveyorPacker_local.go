@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/apptainer/apptainer/pkg/build/types"
 	"github.com/apptainer/apptainer/pkg/image"
@@ -35,11 +36,20 @@ type LocalConveyorPacker struct {
 type CopyPacker struct {
 	srcfile string
 	b       *types.Bundle
+	srcType int
 }
 
 func (cp *CopyPacker) Pack(_ context.Context) (*types.Bundle, error) {
 	if cp.b.Opts.Reproducible {
-		if sourceDateEpoch, err := image.GetSourceDateEpochFromSquashfs(cp.srcfile); err == nil {
+		var sourceDateEpoch time.Time
+		var err error
+		switch cp.srcType {
+		case image.EROFS:
+			sourceDateEpoch, err = image.GetSourceDateEpochFromErofs(cp.srcfile)
+		default:
+			sourceDateEpoch, err = image.GetSourceDateEpochFromSquashfs(cp.srcfile)
+		}
+		if err == nil {
 			sylog.Debugf("Setting SourceDateEpoch to %s", sourceDateEpoch)
 			cp.b.SourceDateEpoch = sourceDateEpoch
 		}
@@ -108,6 +118,7 @@ func GetLocalPacker(ctx context.Context, src string, b *types.Bundle) (LocalPack
 			return &CopyPacker{
 				srcfile: src,
 				b:       b,
+				srcType: int(image.SQUASHFS),
 			}, nil
 		}
 
@@ -120,6 +131,22 @@ func GetLocalPacker(ctx context.Context, src string, b *types.Bundle) (LocalPack
 		sylog.Debugf("Packing from Ext3")
 
 		return &Ext3Packer{
+			srcfile: src,
+			b:       b,
+			img:     imageObject,
+		}, nil
+	case image.EROFS:
+		sylog.Debugf("Packing from Erofs")
+
+		if b.Opts.DataPartition {
+			return &CopyPacker{
+				srcfile: src,
+				b:       b,
+				srcType: int(image.EROFS),
+			}, nil
+		}
+
+		return &ErofsPacker{
 			srcfile: src,
 			b:       b,
 			img:     imageObject,

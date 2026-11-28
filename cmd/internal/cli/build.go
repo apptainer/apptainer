@@ -38,6 +38,8 @@ var buildArgs struct {
 	keyServerURL        string
 	webURL              string
 	mksquashfsArgs      string
+	mkerofsArgs         string
+	useErofs            bool
 	encrypt             bool
 	fakeroot            bool
 	fakefakeroot        bool
@@ -83,7 +85,7 @@ var buildDataFlag = cmdline.Flag{
 	Value:        &buildArgs.data,
 	DefaultValue: false,
 	Name:         "data",
-	Usage:        "build image with data partition from a .squashfs, .ext3, or .tar file (use '-' for uncompressed stdin)",
+	Usage:        "build image with data partition from a .squashfs, .ext3, .erofs, or .tar file (add --erofs to make the fs erofs; use '-' for uncompressed stdin)",
 	EnvKeys:      []string{"DATA"},
 }
 
@@ -219,6 +221,26 @@ var buildMksquashfsArgsFlag = cmdline.Flag{
 	Name:         "mksquashfs-args",
 	Usage:        "extra arguments to pass to mksquashfs when creating SIF files",
 	EnvKeys:      []string{"MKSQUASHFS_ARGS"},
+}
+
+// --erofs
+var buildErofsFlag = cmdline.Flag{
+	ID:           "erofsFlag",
+	Value:        &buildArgs.useErofs,
+	DefaultValue: false,
+	Name:         "erofs",
+	Usage:        "build a SIF file using erofs for the root fs instead of squashfs",
+	EnvKeys:      []string{"EROFS"},
+}
+
+// --mkerofs-args
+var buildMkerofsArgsFlag = cmdline.Flag{
+	ID:           "mkerofsArgsFlag",
+	Value:        &buildArgs.mkerofsArgs,
+	DefaultValue: "",
+	Name:         "mkerofs-args",
+	Usage:        "extra arguments to pass to mkfs.erofs when creating SIF files (requires --erofs)",
+	EnvKeys:      []string{"MKEROFS_ARGS"},
 }
 
 // --nv
@@ -413,6 +435,8 @@ func init() {
 		cmdManager.RegisterFlagForCmd(&buildFakerootFlag, buildCmd)
 		cmdManager.RegisterFlagForCmd(&buildFixPermsFlag, buildCmd)
 		cmdManager.RegisterFlagForCmd(&buildMksquashfsArgsFlag, buildCmd)
+		cmdManager.RegisterFlagForCmd(&buildErofsFlag, buildCmd)
+		cmdManager.RegisterFlagForCmd(&buildMkerofsArgsFlag, buildCmd)
 		cmdManager.RegisterFlagForCmd(&buildJSONFlag, buildCmd)
 		cmdManager.RegisterFlagForCmd(&buildArchFlag, buildCmd)
 		cmdManager.RegisterFlagForCmd(&buildArchVariantFlag, buildCmd)
@@ -483,6 +507,12 @@ func preRun(cmd *cobra.Command, args []string) {
 	isDeffile := fs.IsFile(spec) && !isImage(spec)
 	if buildArgs.overlay && !isDeffile {
 		sylog.Fatalf("--overlay requires a definition file so it cannot be used with %q", spec)
+	}
+	if buildArgs.useErofs && buildArgs.encrypt {
+		sylog.Fatalf("--erofs and --encrypt cannot be used together; encryption is not supported with an erofs root fs")
+	}
+	if buildArgs.useErofs && buildArgs.sandbox {
+		sylog.Fatalf("--erofs is only compatible with SIF builds, not with --sandbox")
 	}
 	if buildArgs.fakeroot {
 		fakerootExec(isDeffile, false)
