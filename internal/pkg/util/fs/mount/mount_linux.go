@@ -156,6 +156,7 @@ var authorizedImage = map[string]fsContext{
 	"ext3":      {true},
 	"squashfs":  {true},
 	"gocryptfs": {true},
+	"erofs":     {true},
 	"archive":   {true},
 }
 

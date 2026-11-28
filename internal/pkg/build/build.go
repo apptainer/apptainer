@@ -27,6 +27,7 @@ import (
 	"github.com/apptainer/apptainer/internal/pkg/build/args"
 	"github.com/apptainer/apptainer/internal/pkg/build/assemblers"
 	"github.com/apptainer/apptainer/internal/pkg/build/sources"
+	"github.com/apptainer/apptainer/internal/pkg/util/fs/erofs"
 	"github.com/apptainer/apptainer/internal/pkg/util/fs/squashfs"
 	"github.com/apptainer/apptainer/internal/pkg/util/machine"
 	"github.com/apptainer/apptainer/internal/pkg/util/uri"
@@ -193,24 +194,38 @@ func newBuild(defs []types.Definition, conf Config) (*Build, error) {
 	case "sandbox":
 		b.stages[lastStageIndex].a = &assemblers.SandboxAssembler{Copy: sandboxCopy}
 	case "sif":
-		mksquashfsPath, err := squashfs.GetPath()
-		if err != nil {
-			return nil, fmt.Errorf("while searching for mksquashfs: %v", err)
-		}
+		var mksquashfsPath, mkerofsPath string
+		var mksquashfsProcs uint
+		var mksquashfsMem string
+		var mkfsErr error
 
-		mksquashfsProcs, err := squashfs.GetProcs()
-		if err != nil {
-			return nil, fmt.Errorf("while searching for mksquashfs processor limits: %v", err)
-		}
-		mksquashfsMem, err := squashfs.GetMem()
-		if err != nil {
-			return nil, fmt.Errorf("while searching for mksquashfs mem limits: %v", err)
+		if !conf.Opts.UseErofs {
+			mksquashfsPath, mkfsErr = squashfs.GetPath()
+			if mkfsErr != nil {
+				return nil, fmt.Errorf("while searching for mksquashfs: %v", mkfsErr)
+			}
+
+			mksquashfsProcs, mkfsErr = squashfs.GetProcs()
+			if mkfsErr != nil {
+				return nil, fmt.Errorf("while searching for mksquashfs processor limits: %v", mkfsErr)
+			}
+			mksquashfsMem, mkfsErr = squashfs.GetMem()
+			if mkfsErr != nil {
+				return nil, fmt.Errorf("while searching for mksquashfs mem limits: %v", mkfsErr)
+			}
+		} else {
+			mkerofsPath, mkfsErr = erofs.GetPath()
+			if mkfsErr != nil {
+				return nil, fmt.Errorf("while searching for mkfs.erofs: %v", mkfsErr)
+			}
 		}
 		b.stages[lastStageIndex].a = &assemblers.SIFAssembler{
 			MksquashfsExtraArgs: conf.Opts.MksquashfsArgs,
 			MksquashfsProcs:     mksquashfsProcs,
 			MksquashfsMem:       mksquashfsMem,
 			MksquashfsPath:      mksquashfsPath,
+			MkerofsExtraArgs:    conf.Opts.MkerofsArgs,
+			MkerofsPath:         mkerofsPath,
 		}
 	default:
 		return nil, fmt.Errorf("unrecognized output format %s", conf.Format)

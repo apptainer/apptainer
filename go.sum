@@ -37,8 +37,8 @@ github.com/apptainer/container-library-client v1.5.0 h1:1Y12HBpX16kTa/HWTLr6TAo+
 github.com/apptainer/container-library-client v1.5.0/go.mod h1:tAaj7YJzIfXQx65BBKBe/emOKIjj8qJdsmBYc90RaZA=
 github.com/apptainer/json-resp v0.10.0 h1:WFomRI6HYMcRs30dRlAm7UgohXTOeo1UsHkvdaJon1Q=
 github.com/apptainer/json-resp v0.10.0/go.mod h1:uFWuRQk/tx2Ahz3VTEX/oEj8BYb1O6OWSfFtFEt4Drw=
-github.com/apptainer/sif/v2 v2.25.0 h1:JEwaXz+RvpziW3SIfKlYkQcfW5eYE16+B++iBPIUkKY=
-github.com/apptainer/sif/v2 v2.25.0/go.mod h1:0MJawAYt/+87JLNL3mcMPblwNR/NY4V/H73V8JIBVPk=
+github.com/apptainer/sif/v2 v2.25.1-0.20261209170658-115a15ff343f h1:EZ1g5V3z9jBjawO3R8Y31kffMrekb13gIZ7Jfldshes=
+github.com/apptainer/sif/v2 v2.25.1-0.20261209170658-115a15ff343f/go.mod h1:5lxyXcHvGqRjbUbw7Frggo4LSrKGQsKxD2UbM8/T8C8=
 github.com/astromechza/etcpwdparse v0.0.0-20170319193008-f0e5f0779716 h1:MWNxJj2HIBx5Skyz30rxjHkXwGCr05O2bAz0VrwgADM=
 github.com/astromechza/etcpwdparse v0.0.0-20170319193008-f0e5f0779716/go.mod h1:gk3YG2Kpl+fXEmCqzKOgaISssbqJ0o1AN1qazRtbP+w=
 github.com/aws/aws-sdk-go v1.20.6/go.mod h1:KmX6BPdI08NWTb3/sm4ZGu5ShLoqVDhKgpiN924inxo=

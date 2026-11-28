@@ -9,6 +9,23 @@ For older changes see the [archived Singularity change log](https://github.com/a
 
 Changes since 1.6.x
 
+- Add `erofs` as a root filesystem for build and run, alongside
+  `squashfs`. Use `--erofs` with `apptainer build` to build a SIF whose
+  root fs is erofs (using the bundled `mkfs.erofs`), and
+  `--mkerofs-args` to pass extra arguments to `mkfs.erofs`.  Kernel
+  erofs mounts require a kernel built with CONFIG_EROFS_FS; the bundled
+  `erofsfuse` binary is used as a FUSE fallback in unprivileged mode.
+  New apptainer.conf settings `allow container erofs` and
+  `allow setuid-mount erofs` control this behavior.
+- Extend `apptainer build --data` to build a data partition as erofs.
+  Use `--data --erofs` with a `.tar` / `.tar.gz` / `.tar.xz` / etc
+  source (or `-` for stdin) to produce an erofs data partition from
+  `mkfs.erofs --tar`.  A bare erofs file can also be passed directly
+  to `--data` (with or without `--erofs`) and is copied in as-is,
+  with the SIF descriptor recording the actual fs type.  `apptainer
+  build` from a bare erofs file (non-`--data`) is also supported: the
+  erofs is unpacked via `fsck.erofs` into the bundle and rebuilt as
+  requested. erofs is not supported together with `--encrypt`.
 - Support administrator drop-ins in `/etc/apptainer/conf.d/*.conf`. Apptainer
   reads them in filename order after `apptainer.conf`. The last file that
   sets a directive supplies all its values. An empty assignment clears
