@@ -1039,6 +1039,10 @@ func (c *container) mountImage(mnt *mount.Point, system *mount.System) error {
 			if features&image.SquashFeature != 0 {
 				return c.mountImageDriver(params, system, c.rpcOps.Mount)
 			}
+		case "erofs":
+			if features&image.ErofsFeature != 0 {
+				return c.mountImageDriver(params, system, c.rpcOps.Mount)
+			}
 		case "ext3":
 			if features&image.Ext3Feature != 0 {
 				return c.mountImageDriver(params, system, c.rpcOps.Mount)
@@ -1149,6 +1153,8 @@ func (c *container) addRootfsMount(system *mount.System) error {
 		mountType = "squashfs"
 	case image.EXT3:
 		mountType = "ext3"
+	case image.EROFS:
+		mountType = "erofs"
 	case image.ENCRYPTSQUASHFS:
 		mountType = "encryptfs"
 		key = c.engine.EngineConfig.GetEncryptionKey()
@@ -1528,6 +1534,9 @@ func (c *container) addImageBindMount(system *mount.System) error {
 			case image.SQUASHFS:
 				flags |= syscall.MS_RDONLY
 				fstype = "squashfs"
+			case image.EROFS:
+				flags |= syscall.MS_RDONLY
+				fstype = "erofs"
 			default:
 				return fmt.Errorf("could not use %s for image binding: not supported image format", img.Path)
 			}
