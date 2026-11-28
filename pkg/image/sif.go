@@ -54,6 +54,8 @@ func checkPartitionType(img *Image, fstype sif.FSType, offset int64) (uint32, er
 		return RAW, nil
 	case sif.FsGocryptfsSquashfs:
 		return GOCRYPTFSSQUASHFS, nil
+	case sif.FsEro:
+		return EROFS, nil
 	}
 
 	return 0, fmt.Errorf("unknown filesystem type %v", fstype)

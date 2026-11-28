@@ -36,6 +36,7 @@ import (
 	"github.com/apptainer/apptainer/internal/pkg/sypgp"
 	"github.com/apptainer/apptainer/internal/pkg/util/cdi"
 	"github.com/apptainer/apptainer/internal/pkg/util/fs"
+	"github.com/apptainer/apptainer/internal/pkg/util/fs/erofs"
 	"github.com/apptainer/apptainer/internal/pkg/util/fs/overlay"
 	"github.com/apptainer/apptainer/internal/pkg/util/fs/squashfs"
 	"github.com/apptainer/apptainer/internal/pkg/util/hack"
@@ -1621,6 +1622,14 @@ func (e *EngineOperations) loadImage(path string, writable bool, userNS bool, el
 		if elevated && !e.EngineConfig.File.AllowSetuidMountExtfs && !hasFeature(image.Ext3Feature) {
 			return nil, fmt.Errorf("configuration disallows users from mounting extfs in setuid mode, try --userns")
 		}
+	// Bare erofs
+	case image.EROFS:
+		if !e.EngineConfig.File.AllowContainerErofs {
+			return nil, fmt.Errorf("configuration disallows users from running erofs containers")
+		}
+		if elevated && !erofs.SetuidMountAllowed(e.EngineConfig.File) && !hasFeature(image.ErofsFeature) {
+			return nil, fmt.Errorf("configuration disallows users from mounting erofs in setuid mode, try --userns")
+		}
 	// Bare sandbox directory
 	case image.SANDBOX:
 		if !e.EngineConfig.File.AllowContainerDir {
@@ -1628,8 +1637,20 @@ func (e *EngineOperations) loadImage(path string, writable bool, userNS bool, el
 		}
 	// SIF
 	case image.SIF:
-		if elevated && !squashfs.SetuidMountAllowed(e.EngineConfig.File) && !hasFeature(image.SquashFeature) {
-			return nil, fmt.Errorf("configuration disallows users from mounting SIF squashFS partition in setuid mode, try --userns")
+		// Identify the root filesystem partition (if any) so the
+		// squashfs/erofs setuid-mount checks can be tailored to the
+		// actual filesystem type held in the SIF.  An overlay-only SIF
+		// has no primary system partition and that is fine here.
+		rootPartition, _ := imgObject.GetRootFsPartition()
+		if rootPartition != nil && rootPartition.Type == image.SQUASHFS {
+			if elevated && !squashfs.SetuidMountAllowed(e.EngineConfig.File) && !hasFeature(image.SquashFeature) {
+				return nil, fmt.Errorf("configuration disallows users from mounting SIF squashFS partition in setuid mode, try --userns")
+			}
+		}
+		if rootPartition != nil && rootPartition.Type == image.EROFS {
+			if elevated && !erofs.SetuidMountAllowed(e.EngineConfig.File) && !hasFeature(image.ErofsFeature) {
+				return nil, fmt.Errorf("configuration disallows users from mounting SIF erofs partition in setuid mode, try --userns")
+			}
 		}
 		// Check if SIF contains an encrypted rootfs partition.
 		// We don't support encryption for other partitions at present.

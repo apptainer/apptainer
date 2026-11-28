@@ -31,6 +31,8 @@ const (
 	FuseFeature
 	// ArchiveFeature means the driver handles archive mounts.
 	ArchiveFeature
+	// ErofsFeature means the driver handles erofs image mounts.
+	ErofsFeature
 )
 
 // ImageFeature means the driver handles any of the image mount types
