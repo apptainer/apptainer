@@ -87,6 +87,8 @@ Source14: https://github.com/plougher/squashfs-tools/archive/%{squashfs_tools_ve
 # The git upstream is https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/snapshot/erofs-utils-%%{erofs_utils_version}.tar.gz
 # URL: http://deb.debian.org/debian/pool/main/e/erofs-utils/erofs-utils_%%{erofs_utils_version}.orig.tar.gz
 Source17: erofs-utils-%{erofs_utils_version}.tar.gz
+Patch171: erofs-utils-1.9.4-compression.patch
+Patch172: erofs-utils-1.9.4-progressbar.patch
 %endif
 %if "%{?PRoot_version}" != ""
 Source15: https://github.com/rootless-containers/PRoot/archive/v%{PRoot_version}/PRoot-%{PRoot_version}.tar.gz
@@ -173,6 +175,7 @@ BuildRequires: libzstd-devel
 %endif
 %if "%{?erofs_utils_version}" != ""
 BuildRequires: libuuid-devel
+BuildRequires: libdeflate-devel
 %endif
 %if "%{?archivemount_version}" != ""
 # el8 does not have a "g++" package but later el versions do

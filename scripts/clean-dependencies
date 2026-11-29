@@ -9,5 +9,9 @@
 
 set -ex
 for PKG in squashfs-tools squashfuse erofs-utils e2fsprogs fuse-overlayfs gocryptfs PRoot archivemount-ng; do
+    if [[ "$PKG" = erofs-utils ]]; then
+        rm -rf ${PKG}[_-]*/ ${PKG}[_-]*.tar.gz
+        continue
+    fi
     rm -rf ${PKG}[_-]*
 done

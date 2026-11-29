@@ -17,6 +17,7 @@ if [[ $OS_TYPE == *suse* ]]; then
   if zypper search libsubid-devel; then
     zypper install -y --allow-downgrade libsubid-devel
   fi
+  zypper install -y --allow-downgrade libdeflate-devel
   zypper install -y --allow-downgrade gzip fuse3-devel libarchive-devel \
     lzo-devel liblz4-devel xz-devel libzstd-devel
   zypper install -y rpm-build go
@@ -24,7 +25,7 @@ if [[ $OS_TYPE == *suse* ]]; then
 else
   if [[ $OS_TYPE == *fedora* ]]; then
     dnf install -y gcc gcc-c++ make pkgconf-pkg-config
-    dnf install -y shadow-utils-subid-devel
+    dnf install -y shadow-utils-subid-devel libdeflate-devel
     # The bootc images have no timezone configured. Apptainer binds this file.
     if [ ! -e /etc/localtime ]; then
       ln -sf /usr/share/zoneinfo/UTC /etc/localtime
@@ -33,7 +34,7 @@ else
     dnf groupinstall -y 'Development Tools'
     dnf install -y epel-release
     crb enable
-    dnf --enablerepo=devel install -y shadow-utils-subid-devel
+    dnf --enablerepo=devel install -y shadow-utils-subid-devel libdeflate-devel
   fi
   dnf install -y libseccomp-devel libtalloc-devel libattr-devel \
     'pkgconfig(libprotobuf-c)' libuuid-devel fakeroot cryptsetup wget git
