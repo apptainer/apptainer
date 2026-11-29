@@ -173,6 +173,7 @@ BuildRequires: libzstd-devel
 %endif
 %if "%{?erofs_utils_version}" != ""
 BuildRequires: libuuid-devel
+BuildRequires: libdeflate-devel
 %endif
 %if "%{?archivemount_version}" != ""
 # el8 does not have a "g++" package but later el versions do

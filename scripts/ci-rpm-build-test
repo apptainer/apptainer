@@ -33,7 +33,7 @@ else
     dnf groupinstall -y 'Development Tools'
     dnf install -y epel-release
     crb enable
-    dnf --enablerepo=devel install -y shadow-utils-subid-devel
+    dnf --enablerepo=devel install -y shadow-utils-subid-devel libdeflate-devel
   fi
   dnf install -y libseccomp-devel libtalloc-devel libattr-devel \
     'pkgconfig(libprotobuf-c)' fakeroot cryptsetup wget git
