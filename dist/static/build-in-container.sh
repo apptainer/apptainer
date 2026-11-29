@@ -21,7 +21,7 @@ install_packages() {
 		zlib-dev zlib-static xz-dev xz-static zstd-dev zstd-static \
 		lz4-dev lz4-static lzo-dev bzip2-dev bzip2-static \
 		fuse3-dev fuse3-static libarchive-dev libarchive-static \
-		acl-dev acl-static expat-dev expat-static \
+		libdeflate-dev acl-dev acl-static expat-dev expat-static \
 		openssl-dev openssl-libs-static talloc-dev talloc-static \
 		bsd-compat-headers protobuf-c-dev util-linux-dev \
 		libseccomp-dev libseccomp-static
