@@ -12,6 +12,7 @@
 package seccomp
 
 import (
+	"math"
 	"os"
 	"syscall"
 	"testing"
@@ -19,6 +20,9 @@ import (
 	"github.com/apptainer/apptainer/internal/pkg/runtime/engine/config/oci/generate"
 	"github.com/apptainer/apptainer/internal/pkg/test"
 	specs "github.com/opencontainers/runtime-spec/specs-go"
+	lseccomp "github.com/seccomp/libseccomp-golang"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func defaultProfile() *specs.LinuxSeccomp {
@@ -96,4 +100,63 @@ func TestLoadProfileFromFile(t *testing.T) {
 	}
 
 	testFchmod(t)
+}
+
+func TestErrnoAction(t *testing.T) {
+	enosys := uint(syscall.ENOSYS)
+	tooBig := uint(math.MaxInt16 + 1)
+
+	tests := []struct {
+		name      string
+		action    lseccomp.ScmpAction
+		errnoRet  *uint
+		defErrNo  int16
+		want      lseccomp.ScmpAction
+		expectErr bool
+	}{
+		{
+			name:   "non-errno action unchanged",
+			action: lseccomp.ActAllow,
+			want:   lseccomp.ActAllow,
+		},
+		{
+			name:     "non-errno action ignores errnoRet",
+			action:   lseccomp.ActKillThread,
+			errnoRet: &enosys,
+			defErrNo: 1,
+			want:     lseccomp.ActKillThread,
+		},
+		{
+			name:     "errno uses fallback when unset",
+			action:   lseccomp.ActErrno,
+			defErrNo: int16(syscall.EPERM),
+			want:     lseccomp.ActErrno.SetReturnCode(int16(syscall.EPERM)),
+		},
+		{
+			name:     "errno uses profile value when set",
+			action:   lseccomp.ActErrno,
+			errnoRet: &enosys,
+			defErrNo: int16(syscall.EPERM),
+			want:     lseccomp.ActErrno.SetReturnCode(int16(syscall.ENOSYS)),
+		},
+		{
+			name:      "errno out of range",
+			action:    lseccomp.ActErrno,
+			errnoRet:  &tooBig,
+			defErrNo:  1,
+			expectErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := errnoAction(tt.action, tt.errnoRet, tt.defErrNo)
+			if tt.expectErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }
