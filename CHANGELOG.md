@@ -33,6 +33,13 @@ Changes since 1.6.x
   through SSSD, by running the host's `getent`, found in the `binary path`
   from `apptainer.conf`. Static builds cannot use the host's NSS modules
   directly.
+- Fix bug present since apptainer-1.0.0 that unintentionally propagated all
+  APPTAINER_/SINGULARITY_ environment variables to the build process.  Now
+  the only such environment variables passed to the post and test sections
+  are APPTAINER_DEBUG, APPTAINER_NV, APPTAINER_NVCCLI, APPTAINER_ROCM,
+  APPTAINER_BINDPATH, APPTAINER_MOUNT and APPTAINER_WRITABLE_TMPFS.  In
+  particular, note that APPTAINER_BIND is now ignored when running a build
+  command.
 
 ## v1.6.x changes
 
