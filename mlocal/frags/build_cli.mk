@@ -90,8 +90,8 @@ INSTALLFILES += $(config_INSTALL)
 ALL += $(config)
 
 # Configuration drop-in example
-dropin_example := $(SOURCEDIR)/etc/conf.d/example.conf
-dropin_example_INSTALL := $(DESTDIR)$(SYSCONFDIR)/apptainer/conf.d/example.conf
+dropin_example := $(SOURCEDIR)/etc/conf.d/01-example.conf
+dropin_example_INSTALL := $(DESTDIR)$(SYSCONFDIR)/apptainer/conf.d/01-example.conf
 
 $(dropin_example_INSTALL): $(dropin_example)
 	@echo " INSTALL" $@

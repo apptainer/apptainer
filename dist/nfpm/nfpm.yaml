@@ -37,8 +37,8 @@ contents:
       owner: root
       group: root
 
-  - src: ./etc/conf.d/example.conf
-    dst: {{ .ConfDir }}/conf.d/example.conf
+  - src: ./etc/conf.d/01-example.conf
+    dst: {{ .ConfDir }}/conf.d/01-example.conf
     type: config|noreplace
     file_info:
       mode: 0644
