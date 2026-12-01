@@ -29,7 +29,7 @@
 #define MAX_PATH_SIZE       PATH_MAX
 #define MAX_GID             32
 #define MAX_STARTER_FDS     1024
-#define MAX_CMD_SIZE        MAX_PATH_SIZE+MAX_MAP_SIZE+64
+#define MAX_CMD_SIZE        (MAX_PATH_SIZE+MAX_MAP_SIZE+64)
 
 #ifndef PR_SET_NO_NEW_PRIVS
 #define PR_SET_NO_NEW_PRIVS 38
