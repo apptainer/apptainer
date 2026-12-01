@@ -48,6 +48,11 @@ Changes since 1.6.x
 - Update minimum go to 1.27.
 - Fix `apptainer cache clean --days` removing recently downloaded OCI blobs
   when the directory containing them was older than the specified age.
+- Honor the `errnoRet` and `defaultErrnoRet` values of a seccomp profile
+  given with `--security seccomp:<file>`. Previously every `SCMP_ACT_ERRNO`
+  action returned `EPERM`. Actions that don't specify an errno still
+  return `EPERM`. In the default profile the `socket` rule now returns
+  `EINVAL` instead of `EPERM`.
 
 ## v1.6.x changes
 
