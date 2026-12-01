@@ -36,34 +36,9 @@ Changes since 1.6.x
 
 ## v1.6.x changes
 
-Changes since 1.6.0-rc.2
+Changes since 1.6.0
 
-## v1.6.0-rc.2 \[2026-11-18\]
-
-Changes since 1.6.0-rc.1
-
-- Release packages (rpm, deb) are now also built for `aarch64`
-  (`arm64`), in addition to the existing `x86_64` (`amd64`) builds.
-- Fix random crashes of Apptainer built statically with glibc
-  (`mconfig -s`) when looking up users and groups. A statically linked
-  glibc crashes when it loads the host's NSS modules, so such builds now
-  read `/etc/passwd` and `/etc/group` directly. Users and groups that come
-  only from other sources, such as LDAP through SSSD, are not resolved by
-  name in these builds.
-- Add support for `apptainer build --sandbox` to use an overlay SIF as a
-  source.  It has to do the extraction using unsquashfs with an apptainer
-  fakeroot mode but cannot use the fakeroot command mode.  The result
-  is that if the definition file changes the owner or group of any files,
-  this only works with `/etc/sub[ug]id` mapping enabled.  That limitation
-  does not apply when `--sandbox` is used during the initial build of
-  an overlay from definition file.
-- Have `apptainer build --overlay` keep track of a second hash for the
-  base image, one specific to the variant, and search for that hash first
-  at run time.  A necessary side effect was to stop trying to use the
-  hash from the original registry when building from a localimage
-  bootstrap.
-
-## v1.6.0-rc.1 \[2026-11-03\]
+## v1.6.0 \[2026-12-01\]
 
 Changes since 1.5.5
 
@@ -72,9 +47,11 @@ Changes since 1.5.5
 - Add an `--overlay` option to `apptainer build` that produces an image
   containing only the files added, changed, or removed relative to a
   base image from a `localimage`, `docker`, or `oras` bootstrap as
-  specified in a container definition file.  A hash of the base image is
+  specified in a container definition file.  Hashes of the base image are
   saved in the metadata of the overlay image for later use by the
-  `--basepath` action command option.  The default is to build a SIF
+  `--basepath` action command option, one hash for the registry reference
+  (which can refer to multiple architectures) and another hash for the
+  specific container variant.  The default is to build a SIF
   file with an overlay partition in it, but adding a `--sandbox` option
   will build a sandbox.  The base image itself cannot be a sandbox
   because a sandbox does not have a hash.
@@ -83,7 +60,7 @@ Changes since 1.5.5
   the base image of an overlay image built with `apptainer build
   --overlay`, so it can be combined with the overlay automatically at
   run time.  If the base path is a local directory, the base image is
-  expected to be stored in a file name matching its hash, optionally
+  expected to be stored in a file name matching one of its hashes, optionally
   with a hash type prefix (such as `sha256:`) and the first two
   characters of the hash as another subdirectory.  The last path in the
   --basepath may be an `oras://` or `docker://` reference, which is
@@ -100,6 +77,13 @@ Changes since 1.5.5
   then using `--basepath` is required, if the original bootstrap was
   `oras` then the default --basepath is `oras://`, or if the original
   bootstrap was `docker` then the default --basepath is `docker://`.
+- Add support for `apptainer build --sandbox` to use an overlay SIF as a
+  source.  It has to do the extraction using unsquashfs with an apptainer
+  fakeroot mode but cannot use the fakeroot command mode.  The result
+  is that if the definition file changes the owner or group of any files,
+  this only works with `/etc/sub[ug]id` mapping enabled.  That limitation
+  does not apply when `--sandbox` is used during the initial build of
+  an overlay from definition file.
 - Add support for building data partitions from tar files using
   `apptainer build --data image.sif input.tar*`. Supports uncompressed
   (.tar) and compressed (.tar.gz, .tar.xz, .tar.zst, .tar.lzo) archives,
@@ -137,6 +121,8 @@ Changes since 1.5.5
   and --annotation flag can be used multiple times with "key=value".
 - Add oras `org.opencontainers.image.created` annotation when pushing images.
   The `org.opencontainers.image.created` label from the SIF image is used.
+- Release packages (rpm, deb) are now also built for `aarch64`
+  (`arm64`), in addition to the existing `x86_64` (`amd64`) builds.
 
 ### Changed behaviors regarding Nvidia and other gpu options, including CDI
 
@@ -274,6 +260,12 @@ Changes since 1.5.5
   `docker://sylabs.io/lolcow/` or `https://example.com/foo/`. Only
   leading slashes were trimmed from the reference before taking its last
   path component, so a trailing slash left an empty final component.
+- Fix random crashes of Apptainer built statically with glibc
+  (`mconfig -s`) when looking up users and groups. A statically linked
+  glibc crashes when it loads the host's NSS modules, so such builds now
+  read `/etc/passwd` and `/etc/group` directly. Users and groups that come
+  only from other sources, such as LDAP through SSSD, are not resolved by
+  name in these builds.
 
 ## v1.5.5 - \[2026-10-22\]
 
