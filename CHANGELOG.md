@@ -33,6 +33,8 @@ Changes since 1.6.x
   through SSSD, by running the host's `getent`, found in the `binary path`
   from `apptainer.conf`. Static builds cannot use the host's NSS modules
   directly.
+- Fix issue propagating not permitted APPTAINER_/SINGULARITY_ environment
+  variables during build
 
 ## v1.6.x changes
 

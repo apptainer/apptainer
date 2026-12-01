@@ -115,21 +115,27 @@ func getSectionScriptArgs(name string, script string, s types.Script) ([]string,
 // currentEnvNoApptainer returns the current environment, minus any APPTAINER_ vars,
 // but allowing those specified in the permitted slice. E.g. 'NV' in the permitted slice
 // will pass through `APPTAINER_NV`, but strip out `APPTAINER_OTHERVAR`.
-func currentEnvNoApptainer(permitted []string) []string {
+func currentEnvNoApptainer(currentEnvs []string, permitted []string) []string {
 	envs := make([]string, 0)
 
-	for _, e := range os.Environ() {
+	for _, e := range currentEnvs {
+		shortKey := ""
+		hasApptainerPrefix := false
+
 		for _, prefix := range env.ApptainerPrefixes {
-			if !strings.HasPrefix(e, prefix) {
-				envs = append(envs, e)
+			if shortKey, hasApptainerPrefix = strings.CutPrefix(e, prefix); hasApptainerPrefix {
 				break
 			}
-			envKey := strings.SplitN(e, "=", 2)
-			if slice.ContainsString(permitted, strings.TrimPrefix(envKey[0], prefix)) {
+		}
+
+		if hasApptainerPrefix {
+			envKey := strings.SplitN(shortKey, "=", 2)
+			if slice.ContainsString(permitted, envKey[0]) {
 				sylog.Debugf("Passing through env var %s to apptainer", e)
 				envs = append(envs, e)
-				break
 			}
+		} else {
+			envs = append(envs, e)
 		}
 	}
 

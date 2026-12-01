@@ -87,3 +87,36 @@ func TestCreateStageFile(t *testing.T) {
 		})
 	}
 }
+
+func TestCurrentEnvNoApptainer(t *testing.T) {
+	tests := []struct {
+		currentEnvs []string
+		permitted   []string
+		expected    []string
+	}{
+		{
+			currentEnvs: []string{"PATH=test", "APPTAINER_TEST=test", "SINGULARITY_TEST2=test2"},
+			permitted:   []string{"TEST"},
+			expected:    []string{"PATH=test", "APPTAINER_TEST=test"},
+		},
+		{
+			currentEnvs: []string{"PATH=test", "APPTAINER_TEST=test", "SINGULARITY_TEST2=test2"},
+			permitted:   []string{"TEST", "TEST2"},
+			expected:    []string{"PATH=test", "APPTAINER_TEST=test", "SINGULARITY_TEST2=test2"},
+		},
+		{
+			currentEnvs: []string{"PATH=test", "BIN=bin"},
+			expected:    []string{"PATH=test", "BIN=bin"},
+		},
+		{
+			currentEnvs: []string{"PATH=test", "APPTAINER_TEST=test", "SINGULARITY_TEST2=test2"},
+			permitted:   []string{},
+			expected:    []string{"PATH=test"},
+		},
+	}
+
+	for _, tt := range tests {
+		envs := currentEnvNoApptainer(tt.currentEnvs, tt.permitted)
+		require.Equal(t, tt.expected, envs)
+	}
+}
