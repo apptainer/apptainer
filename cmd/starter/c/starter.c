@@ -630,8 +630,8 @@ static void set_mappings_external(const char *name, char *cmdpath, pid_t pid, ch
     }
 
     /* prepare command line */
-    ret = snprintf(cmd, MAX_CMD_SIZE-1, "%s %d %s>/dev/null", cmdpath, pid, map);
-    if ( ret > MAX_CMD_SIZE-1 ) {
+    ret = snprintf(cmd, MAX_CMD_SIZE, "%s %d %s>/dev/null", cmdpath, pid, map);
+    if ( ret >= MAX_CMD_SIZE ) {
         fatalf("%s command line truncated", name);
     }
 
