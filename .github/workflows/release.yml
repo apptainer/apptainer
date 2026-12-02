@@ -3,12 +3,32 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build (for example, v1.2.3)
+        required: true
+        type: string
+      run:
+        description: Jobs to run
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - release_assets
+          - release_static
+          - release_container_images
+          - create_release
 
 jobs:
   release_assets:
     name: release_assets_${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.run == 'all' || inputs.run == 'release_assets' || inputs.run == 'create_release'))
     strategy:
       matrix:
         include:
@@ -21,15 +41,17 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - run: git fetch --prune --unshallow --tags --force
 
       - name: Check if release is needed because tag matches latest annotated
         id: release-check
         env:
-          GITHUB_REF: ${{github.ref}}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           GETVERSION="$(./scripts/get-version)"
-          GITTAG="${GITHUB_REF#refs/tags/v*}"
+          GITTAG="${RELEASE_TAG#v}"
           if [ "$GETVERSION" == "$GITTAG" ]
           then
             echo "do_release=true" >> $GITHUB_ENV
@@ -126,6 +148,9 @@ jobs:
     name: create_release
     runs-on: ubuntu-22.04
     if: >
+      always() &&
+      (github.event_name != 'workflow_dispatch' ||
+      inputs.run == 'all' || inputs.run == 'create_release') &&
       needs.release_assets.result == 'success' &&
       needs.release_assets.outputs.do-release == 'true'
     needs: [release_assets]
@@ -152,24 +177,30 @@ jobs:
             *.tar.gz
             *.rpm
             *.deb
+          tag_name: ${{ inputs.tag || github.ref_name }}
 
   release_container_images:
     name: release_container_images
     runs-on: ubuntu-22.04
-    if: startsWith(github.ref, 'refs/tags/')
+    if: >
+      startsWith(github.ref, 'refs/tags/') ||
+      (github.event_name == 'workflow_dispatch' &&
+      (inputs.run == 'all' || inputs.run == 'release_container_images'))
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       # Using "with: fetch-depth: 0" instead of the below sometimes results
       # in it not recognizing the release tag.
       - run: git fetch --prune --unshallow --tags --force
 
       - name: Check if release is needed because tag matches latest annotated
         env:
-          GITHUB_REF: ${{github.ref}}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           GETVERSION="$(./scripts/get-version)"
-          GITTAG="${GITHUB_REF#refs/tags/v*}"
+          GITTAG="${RELEASE_TAG#v}"
           if [ "$GETVERSION" == "$GITTAG" ]
           then
             echo "do_release=true" >> $GITHUB_ENV
@@ -193,7 +224,7 @@ jobs:
         with:
           images: ghcr.io/apptainer/apptainer
           tags: |
-            type=semver,pattern={{version}}
+            type=semver,pattern={{version}},value=${{ inputs.tag || github.ref_name }}
 
       - name: Login to ghcr.io
         if: env.do_release
