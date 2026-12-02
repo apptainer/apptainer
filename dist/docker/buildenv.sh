@@ -32,7 +32,7 @@ case "${TARGETPLATFORM##*/}" in
     export GOARCH=riscv64
     ;;
 *)
-    echo "${TARGETPLATFORM##*/} not supported, see dist/docker/build.sh to add it"
+    echo "${TARGETPLATFORM##*/} not supported, see dist/docker/buildenv.sh to add it"
     exit 1
     ;;
 esac
