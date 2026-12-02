@@ -48,31 +48,18 @@ RUN . /buildenv.sh && \
     ./mconfig -c ${DEBIANARCH}-linux-gnu-gcc --with-suid --prefix=/opt/apptainer && \
     make -C builddir && make -C builddir install
 
-FROM --platform=${BUILDPLATFORM} ${BASE_IMAGE} AS rootfs
+FROM debian-target AS rootfs
 
-ARG SYSROOT=/sysroot
-ARG TARGETPLATFORM
-
-COPY --from=debian-target / ${SYSROOT}
-COPY dist/docker/buildenv.sh /buildenv.sh
-
-RUN . /buildenv.sh && \
-    dpkg --add-architecture ${TARGETARCH} && apt-get -y update && \
-    mkdir /download && cd download && chown _apt:root /download && \
-    apt-get -y -o Dir=${SYSROOT} update && apt-get download -y \
-    $(apt-cache depends --recurse --no-recommends --no-suggests \
-    --no-conflicts --no-breaks --no-replaces --no-enhances --no-pre-depends \
-    libseccomp2:${TARGETARCH} squashfs-tools:${TARGETARCH} cryptsetup:${TARGETARCH} \
-    libfuse3-3:${TARGETARCH} squashfuse:${TARGETARCH} fuse2fs:${TARGETARCH} \
-    fuse-overlayfs:${TARGETARCH} fakeroot:${TARGETARCH} openssl:${TARGETARCH} | \
-    grep "^\w" | sort | uniq | grep "${GREP_TARGETARCH}") \
-    readline-common ca-certificates && \
-    dpkg --force-architecture --root ${SYSROOT} -i *.deb && cd / && rm -rf /download && \
-    ln -s /opt/apptainer/bin/apptainer ${SYSROOT}/usr/bin/apptainer
+RUN apt-get -y update && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    libseccomp2 squashfs-tools cryptsetup libfuse3-3 squashfuse fuse2fs \
+    fuse-overlayfs fakeroot openssl readline-common ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    ln -s /opt/apptainer/bin/apptainer /usr/bin/apptainer
 
 FROM scratch
 
-COPY --from=rootfs /sysroot /
+COPY --from=rootfs / /
 COPY --from=build /opt/apptainer /opt/apptainer
 
 CMD ["/usr/bin/apptainer"]
