@@ -70,6 +70,10 @@ jobs:
         run: |
           GETVERSION="$(./scripts/get-version)"
           GITTAG="${RELEASE_TAG#v}"
+          if [ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ] && [[ "$GETVERSION" == "$GITTAG"+* ]]; then
+            echo "$GITTAG" > VERSION
+            GETVERSION="$(./scripts/get-version)"
+          fi
           echo "git-tag=$GITTAG" >> "$GITHUB_OUTPUT"
           if [ "$GETVERSION" == "$GITTAG" ]; then
             echo "do-release=true" >> "$GITHUB_OUTPUT"
