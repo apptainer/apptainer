@@ -40,10 +40,35 @@ jobs:
       do-release: ${{ steps.release-check.outputs.do-release }}
 
     steps:
+      - name: Reject main as the dispatch branch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+        run: |
+          if [ "$DISPATCH_REF" = "refs/heads/main" ]; then
+            echo "Dispatch this workflow from a release branch."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
       - run: git fetch --prune --unshallow --tags --force
+
+      - name: Check out selected dispatch branch dist files
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          path: dispatch-source
+          fetch-depth: 1
+
+      - name: Overlay dispatch branch dist files when manually triggered
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          rm -rf dist
+          mv dispatch-source/dist dist
+          rm -rf dispatch-source
 
       - name: Check if release is needed because tag matches latest annotated
         id: release-check
@@ -162,10 +187,35 @@ jobs:
             runner: ubuntu-22.04-arm
 
     steps:
+      - name: Reject main as the dispatch branch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+        run: |
+          if [ "$DISPATCH_REF" = "refs/heads/main" ]; then
+            echo "Dispatch this workflow from a release branch."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
       - run: git fetch --prune --unshallow --tags --force
+
+      - name: Check out selected dispatch branch dist files
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          path: dispatch-source
+          fetch-depth: 1
+
+      - name: Overlay dispatch branch dist files when manually triggered
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          rm -rf dist
+          mv dispatch-source/dist dist
+          rm -rf dispatch-source
 
       - name: Install Apptainer to build with
         run: |
@@ -239,12 +289,37 @@ jobs:
       (inputs.run == 'all' || inputs.run == 'release_container_images'))
 
     steps:
+      - name: Reject main as the dispatch branch
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DISPATCH_REF: ${{ github.ref }}
+        run: |
+          if [ "$DISPATCH_REF" = "refs/heads/main" ]; then
+            echo "Dispatch this workflow from a release branch."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
       # Using "with: fetch-depth: 0" instead of the below sometimes results
       # in it not recognizing the release tag.
       - run: git fetch --prune --unshallow --tags --force
+
+      - name: Check out selected dispatch branch dist files
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          path: dispatch-source
+          fetch-depth: 1
+
+      - name: Overlay dispatch branch dist files when manually triggered
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          rm -rf dist
+          mv dispatch-source/dist dist
+          rm -rf dispatch-source
 
       - name: Check if release is needed because tag matches latest annotated
         env:
