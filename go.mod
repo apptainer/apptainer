@@ -59,11 +59,11 @@ require (
 	github.com/apptainer/json-resp v0.10.0
 	github.com/buger/goterm v1.0.4
 	github.com/ccoveille/go-safecast/v2 v2.1.0
-	github.com/docker/cli v29.10.0+incompatible
+	github.com/docker/cli v29.10.1+incompatible
 	github.com/docker/distribution v2.8.3+incompatible
 	github.com/docker/docker v28.5.2+incompatible
 	github.com/moby/sys/sequential v0.7.0
-	github.com/moby/sys/user v0.5.0
+	github.com/moby/sys/user v0.5.1
 	github.com/moby/sys/userns v0.2.1
 	github.com/samber/lo v1.53.0
 	github.com/sirupsen/logrus v1.10.2
