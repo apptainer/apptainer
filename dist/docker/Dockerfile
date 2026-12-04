@@ -21,11 +21,16 @@ COPY --from=debian-target / ${SYSROOT_BUILD}
 
 RUN . /buildenv.sh && \
     mkdir /download && cd /download && chown _apt:root /download && \
-    apt-get -y -o Dir=${SYSROOT_BUILD} update && \
-    apt-get -y -o Dir=${SYSROOT_BUILD} -o Dir::Cache::archives=/download --download-only install \
+    apt-get -y -o Dir=${SYSROOT_BUILD} -o APT::Architecture=${TARGETARCH} -o APT::Architectures=${TARGETARCH} update && \
+    apt-get -y -o Dir=${SYSROOT_BUILD} -o APT::Architecture=${TARGETARCH} -o APT::Architectures=${TARGETARCH} -o Dir::Cache::archives=/download --download-only install \
     libc6-dev:${TARGETARCH} linux-libc-dev:${TARGETARCH} pkg-config:${TARGETARCH} \
     libseccomp2:${TARGETARCH} libseccomp-dev:${TARGETARCH} libtirpc-common && \
-    dpkg --force-architecture --root ${SYSROOT_BUILD} -i *.deb && cd / && rm -rf /download
+    if [ "${TARGETARCH}" = "$(dpkg --print-architecture)" ]; then \
+        dpkg --force-architecture --root ${SYSROOT_BUILD} -i *.deb; \
+    else \
+        for deb in *.deb; do dpkg-deb -x "$deb" ${SYSROOT_BUILD}; done; \
+    fi && \
+    cd / && rm -rf /download
 
 WORKDIR /build
 COPY . /build
@@ -56,14 +61,20 @@ COPY dist/docker/buildenv.sh /buildenv.sh
 RUN . /buildenv.sh && \
     dpkg --add-architecture ${TARGETARCH} && apt-get -y update && \
     mkdir /download && cd download && chown _apt:root /download && \
-    apt-get -y -o Dir=${SYSROOT} update && \
-    apt-get -y -o Dir=${SYSROOT} -o Dir::Cache::archives=/download --download-only install \
+    apt-get -y -o Dir=${SYSROOT} -o APT::Architecture=${TARGETARCH} -o APT::Architectures=${TARGETARCH} update && \
+    apt-get -y -o Dir=${SYSROOT} -o APT::Architecture=${TARGETARCH} -o APT::Architectures=${TARGETARCH} -o Dir::Cache::archives=/download --download-only install \
     libseccomp2:${TARGETARCH} squashfs-tools:${TARGETARCH} cryptsetup:${TARGETARCH} \
     libfuse3-3:${TARGETARCH} squashfuse:${TARGETARCH} fuse2fs:${TARGETARCH} \
     fuse-overlayfs:${TARGETARCH} fakeroot:${TARGETARCH} openssl:${TARGETARCH} \
     readline-common ca-certificates && \
-    dpkg --force-architecture --root ${SYSROOT} -i *.deb && cd / && rm -rf /download && \
+    if [ "${TARGETARCH}" = "$(dpkg --print-architecture)" ]; then \
+        dpkg --force-architecture --root ${SYSROOT} -i *.deb; \
+    else \
+        for deb in *.deb; do dpkg-deb -x "$deb" ${SYSROOT}; done; \
+    fi && cd / && rm -rf /download && \
     ln -s /opt/apptainer/bin/apptainer ${SYSROOT}/usr/bin/apptainer
+
+COPY --from=build /etc/ssl/certs/ca-certificates.crt ${SYSROOT}/etc/ssl/certs/ca-certificates.crt
 
 FROM scratch
 
