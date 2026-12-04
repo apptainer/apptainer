@@ -50,6 +50,11 @@ Changes since 1.6.x
 
 Changes since 1.6.0
 
+- Fix a regression in 1.6.0 where relative paths with wildcards in the
+  `%files` section of a definition file, such as `*.go`, failed with
+  `open : no such file or directory`, and environment variables in
+  `%files` paths expanded to empty strings.
+
 ## v1.6.0 \[2026-12-01\]
 
 Changes since 1.5.5
