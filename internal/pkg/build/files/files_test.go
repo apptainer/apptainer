@@ -258,6 +258,62 @@ func TestExpandPath(t *testing.T) {
 	}
 }
 
+// TestExpandPathRelative checks that relative paths are expanded against the
+// current directory, and that environment variables are expanded, as in a
+// shell.
+func TestExpandPathRelative(t *testing.T) {
+	testDir := createTestDirLayout(t)
+	t.Chdir(testDir)
+	t.Setenv("FILES_TEST_DIR", "dirL1")
+
+	tests := []struct {
+		name    string
+		path    string
+		correct []string
+	}{
+		{
+			name:    "basic",
+			path:    "dirL1",
+			correct: []string{"dirL1"},
+		},
+		{
+			name:    "wildcard",
+			path:    "*",
+			correct: []string{"dirL1", "dir space", "file"},
+		},
+		{
+			name:    "wildcardSubdir",
+			path:    "dirL1/*",
+			correct: []string{"dirL1/dirL2", "dirL1/file"},
+		},
+		{
+			name:    "globStar",
+			path:    "**/dirL3",
+			correct: []string{"dirL1/dirL2/dirL3"},
+		},
+		{
+			name:    "variable",
+			path:    "$FILES_TEST_DIR/*",
+			correct: []string{"dirL1/dirL2", "dirL1/file"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			files, err := expandPath(tt.path)
+			if err != nil {
+				t.Fatalf("while expanding path: %s", err)
+			}
+			for _, c := range tt.correct {
+				if !contains(files, c) {
+					t.Logf("Generated %d results: %s", len(files), formatSlice(files))
+					t.Errorf("missing %q", c)
+				}
+			}
+		})
+	}
+}
+
 func TestJoinSlash(t *testing.T) {
 	tests := []struct {
 		name    string
