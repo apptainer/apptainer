@@ -26,7 +26,15 @@ func expandPath(path string) ([]string, error) {
 		return nil, err
 	}
 
+	// The expansion uses PWD for relative globs and Env for variables, so
+	// give it the process environment and the current directory, as a shell
+	// would have.
+	wd, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
 	expandConfig := expand.Config{
+		Env:      expand.ListEnviron(append(os.Environ(), "PWD="+wd)...),
 		ExtGlob:  true,
 		GlobStar: true,
 		ReadDir2: os.ReadDir,

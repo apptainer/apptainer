@@ -5,6 +5,15 @@ The Singularity Project has been
 and re-branded as Apptainer.
 For older changes see the [archived Singularity change log](https://github.com/apptainer/singularity/blob/release-3.8/CHANGELOG.md).
 
+## v1.6.x changes
+
+Changes since 1.6.0
+
+- Fix a regression in 1.6.0 where relative paths with wildcards in the
+  `%files` section of a definition file, such as `*.go`, failed with
+  `open : no such file or directory`, and environment variables in
+  `%files` paths expanded to empty strings.
+
 ## v1.6.0 \[2026-12-01\]
 
 Changes since 1.5.5
