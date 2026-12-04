@@ -29,6 +29,8 @@ RUN . /buildenv.sh && \
         dpkg --force-architecture --root ${SYSROOT_BUILD} -i *.deb; \
     else \
         for deb in *.deb; do dpkg-deb -x "$deb" ${SYSROOT_BUILD}; done; \
+        apt-get -y -o Dir=${SYSROOT_BUILD} -o APT::Architecture=${TARGETARCH} -o APT::Architectures=${TARGETARCH} download libc6:${TARGETARCH} && \
+        dpkg-deb -x libc6_*_${TARGETARCH}.deb ${SYSROOT_BUILD}; \
     fi && \
     cd / && rm -rf /download
 
@@ -71,6 +73,8 @@ RUN . /buildenv.sh && \
         dpkg --force-architecture --root ${SYSROOT} -i *.deb; \
     else \
         for deb in *.deb; do dpkg-deb -x "$deb" ${SYSROOT}; done; \
+        apt-get -y -o Dir=${SYSROOT} -o APT::Architecture=${TARGETARCH} -o APT::Architectures=${TARGETARCH} download libc6:${TARGETARCH} && \
+        dpkg-deb -x libc6_*_${TARGETARCH}.deb ${SYSROOT}; \
     fi && cd / && rm -rf /download && \
     ln -s /opt/apptainer/bin/apptainer ${SYSROOT}/usr/bin/apptainer
 
