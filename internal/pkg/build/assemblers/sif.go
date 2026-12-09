@@ -25,6 +25,7 @@ import (
 	"github.com/apptainer/apptainer/internal/pkg/util/crypt"
 	"github.com/apptainer/apptainer/internal/pkg/util/machine"
 	"github.com/apptainer/apptainer/pkg/build/types"
+	"github.com/apptainer/apptainer/pkg/image"
 	"github.com/apptainer/apptainer/pkg/sylog"
 	"github.com/apptainer/apptainer/pkg/util/cryptkey"
 	"github.com/apptainer/sif/v2/pkg/sif"
@@ -32,12 +33,38 @@ import (
 	"github.com/google/uuid"
 )
 
+// sniffDataPartitionFsType returns the sif.FSType for a data partition
+// source file by inspecting its on-disk header. This lets the SIF
+// descriptor record the actual filesystem of the data partition rather
+// than a flag-derived guess, so that --data works transparently with
+// existing bare squashfs / erofs / ext3 files (with or without --erofs).
+func sniffDataPartitionFsType(path string) (sif.FSType, error) {
+	img, err := image.Init(path, false, false)
+	if err != nil {
+		return 0, fmt.Errorf("while sniffing data partition file %s: %v", path, err)
+	}
+	defer img.File.Close()
+
+	switch img.Type {
+	case image.SQUASHFS:
+		return sif.FsSquash, nil
+	case image.EROFS:
+		return sif.FsEro, nil
+	case image.EXT3:
+		return sif.FsExt3, nil
+	default:
+		return 0, fmt.Errorf("unsupported filesystem type %d for a data partition file", img.Type)
+	}
+}
+
 // SIFAssembler doesn't store anything.
 type SIFAssembler struct {
 	MksquashfsProcs     uint
 	MksquashfsMem       string
 	MksquashfsExtraArgs string
 	MksquashfsPath      string
+	MkerofsExtraArgs    string
+	MkerofsPath         string
 }
 
 type encryptionOptions struct {
@@ -87,6 +114,19 @@ func createSIF(path string, b *types.Bundle, squashfile string, encOpts *encrypt
 	defer fp.Close()
 
 	fs := sif.FsSquash
+	if data {
+		// The data partition is a bare filesystem image already on disk
+		// (packed by the packer, or copied from the user's source). Sniff
+		// its actual type so the SIF descriptor records squashfs/erofs/
+		// ext3 correctly, rather than trusting the --erofs flag.
+		if sniffed, err := sniffDataPartitionFsType(squashfile); err != nil {
+			return err
+		} else {
+			fs = sniffed
+		}
+	} else if b.Opts.UseErofs {
+		fs = sif.FsEro
+	}
 	if encOpts != nil {
 		fs = sif.FsEncryptedSquashfs
 	}
@@ -178,45 +218,67 @@ func createSIF(path string, b *types.Bundle, squashfile string, encOpts *encrypt
 func (a *SIFAssembler) Assemble(b *types.Bundle, path string) error {
 	sylog.Infof("Creating SIF file...")
 
-	f, err := os.CreateTemp(b.TmpDir, "squashfs-")
+	f, err := os.CreateTemp(b.TmpDir, "fs-")
 	if err != nil {
-		return fmt.Errorf("while creating temporary file for squashfs: %v", err)
+		return fmt.Errorf("while creating temporary file for fs image: %v", err)
 	}
 
 	fsPath := f.Name()
 	f.Close()
 	defer os.Remove(fsPath)
 
-	flags := []string{"-noappend"}
-	if a.MksquashfsMem != "" {
-		flags = append(flags, "-mem", a.MksquashfsMem)
+	// erofs encryption is out of scope for this version
+	if b.Opts.UseErofs && (b.Opts.Unprivilege || b.Opts.EncryptionKeyInfo != nil) {
+		return fmt.Errorf("encrypted root filesystems cannot use erofs, build without --encrypt to use --erofs")
 	}
-	if a.MksquashfsProcs != 0 {
-		flags = append(flags, "-processors", fmt.Sprint(a.MksquashfsProcs))
-	}
-
-	extraArgs := strings.Fields(a.MksquashfsExtraArgs)
-	extraCompArg := false
-	for _, arg := range extraArgs {
-		if extraCompArg {
-			if arg != "gzip" {
-				sylog.Infof("Non-gzip squashfs compression might not work with some installations")
-			}
-			break
-		}
-		if arg == "-comp" {
-			extraCompArg = true
-		}
-	}
-	if !extraCompArg {
-		// specify compression type if not already set in extra args,
-		// in case it isn't the default
-		flags = append(flags, "-comp", "gzip")
-	}
-
-	flags = append(flags, extraArgs...)
 
 	data := b.Opts.DataPartition
+
+	var flags []string
+	if b.Opts.UseErofs {
+		extraArgs := strings.Fields(a.MkerofsExtraArgs)
+		uuidFlag := false
+		for _, arg := range extraArgs {
+			if strings.HasPrefix(arg, "-U") {
+				uuidFlag = true
+				break
+			}
+		}
+		if !uuidFlag && b.Opts.Reproducible {
+			// Reproducible build: clear the UUID so the image is
+			// bit-for-bit identical across runs.
+			flags = append(flags, "-Uclear")
+		}
+		flags = append(flags, extraArgs...)
+	} else {
+		flags = []string{"-noappend"}
+		if a.MksquashfsMem != "" {
+			flags = append(flags, "-mem", a.MksquashfsMem)
+		}
+		if a.MksquashfsProcs != 0 {
+			flags = append(flags, "-processors", fmt.Sprint(a.MksquashfsProcs))
+		}
+
+		extraArgs := strings.Fields(a.MksquashfsExtraArgs)
+		extraCompArg := false
+		for _, arg := range extraArgs {
+			if extraCompArg {
+				if arg != "gzip" {
+					sylog.Infof("Non-gzip squashfs compression might not work with some installations")
+				}
+				break
+			}
+			if arg == "-comp" {
+				extraCompArg = true
+			}
+		}
+		if !extraCompArg {
+			// specify compression type if not already set in extra args,
+			// in case it isn't the default
+			flags = append(flags, "-comp", "gzip")
+		}
+		flags = append(flags, extraArgs...)
+	}
 
 	arch := runtime.GOARCH
 
@@ -267,41 +329,51 @@ func (a *SIFAssembler) Assemble(b *types.Bundle, path string) error {
 			plaintext: []byte(g.Pass),
 		}
 	} else {
-		sylog.Debugf("Creating squashfs image")
-		s := packer.NewSquashfs()
-		s.MksquashfsPath = a.MksquashfsPath
+		if b.Opts.UseErofs {
+			sylog.Debugf("Creating erofs image")
+			s := packer.NewErofs()
+			s.MkfsPath = a.MkerofsPath
 
-		if err := s.Create([]string{b.RootfsPath}, fsPath, flags); err != nil {
-			return fmt.Errorf("while creating squashfs: %v", err)
-		}
+			if err := s.Create([]string{b.RootfsPath}, fsPath, flags); err != nil {
+				return fmt.Errorf("while creating erofs: %v", err)
+			}
+		} else {
+			sylog.Debugf("Creating squashfs image")
+			s := packer.NewSquashfs()
+			s.MksquashfsPath = a.MksquashfsPath
 
-		if b.Opts.EncryptionKeyInfo != nil {
-			sylog.Debugf("Using device-mapper encryption")
-			plaintext, err := cryptkey.NewPlaintextKey(*b.Opts.EncryptionKeyInfo)
-			if err != nil {
-				return fmt.Errorf("unable to obtain encryption key: %+v", err)
+			if err := s.Create([]string{b.RootfsPath}, fsPath, flags); err != nil {
+				return fmt.Errorf("while creating squashfs: %v", err)
 			}
 
-			// A dm-crypt device needs to be created with squashfs
-			cryptDev := &crypt.Device{}
+			if b.Opts.EncryptionKeyInfo != nil {
+				sylog.Debugf("Using device-mapper encryption")
+				plaintext, err := cryptkey.NewPlaintextKey(*b.Opts.EncryptionKeyInfo)
+				if err != nil {
+					return fmt.Errorf("unable to obtain encryption key: %+v", err)
+				}
 
-			// TODO (schebro): Fix #3876
-			// Detach the following code from the squashfs creation. SIF can be
-			// created first and encrypted after. This gives the flexibility to
-			// encrypt an existing SIF
-			loopPath, err := cryptDev.EncryptFilesystem(fsPath, plaintext, b.TmpDir)
-			if err != nil {
-				return fmt.Errorf("unable to encrypt filesystem at %s: %+v", fsPath, err)
+				// A dm-crypt device needs to be created with squashfs
+				cryptDev := &crypt.Device{}
+
+				// TODO (schebro): Fix #3876
+				// Detach the following code from the squashfs creation. SIF can be
+				// created first and encrypted after. This gives the flexibility to
+				// encrypt an existing SIF
+				loopPath, err := cryptDev.EncryptFilesystem(fsPath, plaintext, b.TmpDir)
+				if err != nil {
+					return fmt.Errorf("unable to encrypt filesystem at %s: %+v", fsPath, err)
+				}
+				defer os.Remove(loopPath)
+
+				fsPath = loopPath
+
+				encOpts = &encryptionOptions{
+					keyInfo:   *b.Opts.EncryptionKeyInfo,
+					plaintext: plaintext,
+				}
+
 			}
-			defer os.Remove(loopPath)
-
-			fsPath = loopPath
-
-			encOpts = &encryptionOptions{
-				keyInfo:   *b.Opts.EncryptionKeyInfo,
-				plaintext: plaintext,
-			}
-
 		}
 	}
 

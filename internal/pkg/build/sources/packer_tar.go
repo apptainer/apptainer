@@ -19,6 +19,7 @@ import (
 
 	"github.com/apptainer/apptainer/internal/pkg/client"
 	"github.com/apptainer/apptainer/internal/pkg/util/bin"
+	"github.com/apptainer/apptainer/internal/pkg/util/fs/erofs"
 	"github.com/apptainer/apptainer/pkg/build/types"
 	"github.com/apptainer/apptainer/pkg/sylog"
 )
@@ -61,8 +62,60 @@ func getSourceDateEpochFromTar(path string) (time.Time, error) {
 	return fileInfo.ModTime(), nil
 }
 
-// Pack converts a tar file to a squashfs image using mksquashfs -tar
-// and sets b.RootfsImage to the resulting squashfs path
+// mkfsInvocation bundles the mkfs binary, the flags it needs for a tar input,
+// and the user-supplied extra args (either --mksquashfs-args or
+// --mkerofs-args depending on which fs is being produced).
+type mkfsInvocation struct {
+	path   string
+	fixed  []string
+	extra  string
+	binary string // used in error messages
+}
+
+// mkfsForTar returns the mkfs invocation to use when building a data
+// partition from a tar. It honours tp.b.Opts.UseErofs to pick mkfs.erofs
+// vs mksquashfs, mirroring the flag-based switch used everywhere else in
+// the build path.
+func (tp *TarPacker) mkfsForTar() (*mkfsInvocation, error) {
+	if tp.b.Opts.UseErofs {
+		path, err := erofs.GetPath()
+		if err != nil {
+			return nil, fmt.Errorf("could not create erofs, mkfs.erofs not found: %v", err)
+		}
+		// mkfs.erofs takes args of the form: FILE [options].
+		// --all-root ensures all files in the tar appear as root-owned,
+		// regardless of who's running the build, matching the squashfs
+		// path's -all-root.
+		// We pipe the (possibly decompressed) tar on stdin; no builtin
+		// decoder flags (--ungzip / --unxz) are needed because we do
+		// external decompression ourselves, keeping this path symmetric
+		// with mksquashfs.
+		// mkfs.erofs has no "-" source convention: a missing second
+		// positional argument means read the source from stdin.
+		return &mkfsInvocation{
+			path:   path,
+			fixed:  []string{"--tar", "--all-root"},
+			extra:  tp.b.Opts.MkerofsArgs,
+			binary: "mkfs.erofs",
+		}, nil
+	}
+
+	path, err := bin.FindBin("mksquashfs")
+	if err != nil {
+		return nil, fmt.Errorf("could not create squashfs, mksquashfs not found: %v", err)
+	}
+	// -ignore-zeros: allows mksquashfs to read past EOF markers in concatenated tar archives
+	// -all-root: makes all files in the image owned by root
+	return &mkfsInvocation{
+		path:   path,
+		fixed:  []string{"-noappend", "-all-root", "-ignore-zeros"},
+		extra:  tp.b.Opts.MksquashfsArgs,
+		binary: "mksquashfs",
+	}, nil
+}
+
+// Pack converts a tar file to a rootfs image (squashfs by default, erofs when
+// tp.b.Opts.UseErofs is set) and sets b.RootfsImage to the resulting image path.
 func (tp *TarPacker) Pack(ctx context.Context) (*types.Bundle, error) {
 	sylog.Debugf("Packing from Tar")
 
@@ -70,9 +123,15 @@ func (tp *TarPacker) Pack(ctx context.Context) (*types.Bundle, error) {
 		if sourceDateEpoch, err := getSourceDateEpochFromTar(tp.srcfile); err == nil {
 			sylog.Debugf("Setting SourceDateEpoch to %s", sourceDateEpoch)
 			tp.b.SourceDateEpoch = sourceDateEpoch
-			// Need to set the SOURCE_DATE_EPOCH environment variable, for mksquashfs
+			// Need to set the SOURCE_DATE_EPOCH environment variable, for the
+			// mkfs tooling.
 			os.Setenv("SOURCE_DATE_EPOCH", fmt.Sprintf("%d", sourceDateEpoch.Unix()))
 		}
+	}
+
+	mkfs, err := tp.mkfsForTar()
+	if err != nil {
+		return nil, err
 	}
 
 	decompressCmd, decompressArgs, err := getDecompressCmd(tp.srcfile)
@@ -82,35 +141,55 @@ func (tp *TarPacker) Pack(ctx context.Context) (*types.Bundle, error) {
 
 	sylog.Debugf("Using decompress command: %s %v", decompressCmd, decompressArgs)
 
-	f, err := os.CreateTemp(tp.b.TmpDir, "tar-squashfs-")
+	f, err := os.CreateTemp(tp.b.TmpDir, "tar-fs-")
 	if err != nil {
-		return nil, fmt.Errorf("while creating temporary file for squashfs: %v", err)
+		return nil, fmt.Errorf("while creating temporary file for %s image: %v", mkfs.binary, err)
 	}
 	fsPath := f.Name()
 	f.Close()
 
-	// -ignore-zeros: allows mksquashfs to read past EOF markers in concatenated tar archives
-	mksquashfsArgs := []string{"-noappend", "-all-root", "-ignore-zeros"}
-
-	if tp.b.Opts.MksquashfsArgs != "" {
-		extraArgs := append(mksquashfsArgs, strings.Fields(tp.b.Opts.MksquashfsArgs)...)
-		mksquashfsArgs = extraArgs
+	if tp.b.Opts.Reproducible && tp.b.Opts.UseErofs {
+		// mkfs.erofs uses a random UUID by default; for a reproducible build
+		// we clear it unless the caller already supplied a -U*.
+		hasUUIDArg := false
+		for _, arg := range strings.Fields(tp.b.Opts.MkerofsArgs) {
+			if strings.HasPrefix(arg, "-U") {
+				hasUUIDArg = true
+				break
+			}
+		}
+		if !hasUUIDArg {
+			mkfs.fixed = append(mkfs.fixed, "-Uclear")
+		}
 	}
 
-	mksquashfsPath, err := bin.FindBin("mksquashfs")
-	if err != nil {
-		return nil, fmt.Errorf("could not create squashfs, mksquashfs not found: %v", err)
+	allFlags := append(append([]string{}, mkfs.fixed...), strings.Fields(mkfs.extra)...)
+
+	// commandArgs assembles the positional arguments in the order the given
+	// mkfs tool expects, followed by the flags. The tar stream is always
+	// fed to the tool on stdin (either from the decompressor, or from the
+	// opened tar / os.Stdin), so:
+	//   mksquashfs: source "-" destination flags
+	//      mkfs.erofs: destination flags (a missing source means read stdin)
+	commandArgs := func(fsPath string) []string {
+		switch mkfs.binary {
+		case "mksquashfs":
+			return append([]string{"-", fsPath}, allFlags...)
+		default: // mkfs.erofs
+			return append([]string{fsPath}, allFlags...)
+		}
 	}
 
 	var progressBar *client.DownloadProgressBar
 	// When creating a data SIF from a tar file, we use our own progress bar
-	// instead of mksquashfs's -percentage/-progress flags because:
-	// - mksquashfs reads from stdin and doesn't know the total size upfront
-	// - -percentage shows continuously increasing total: "1/100, 1/200, 1/300..."
-	// - -progress shows file-by-file progress which is confusing for piped input
+	// rather than the mkfs tool's progress flags because:
+	// - the mkfs tool reads from stdin and doesn't know the total size upfront
+	// - a machine-readable percentage of the tar read is not the same signal a
+	//   user expects (which is "progress through compression of N files")
 	// We track bytes read from the source file (tar or compressed archive)
 	// and show "X / Y MB" where Y is the source file size.
-	// For stdin (srcfile == "-"), we cannot show progress as we don't know the total size.
+	// For stdin (srcfile == "-"), we cannot show progress as we don't know
+	// the total size.
 	if sylog.GetLevel() < int(sylog.VerboseLevel) && sylog.GetLevel() > -1 && tp.srcfile != "-" {
 		fileInfo, err := os.Stat(tp.srcfile)
 		if err == nil && fileInfo.Size() > 0 {
@@ -149,13 +228,13 @@ func (tp *TarPacker) Pack(ctx context.Context) (*types.Bundle, error) {
 		if err := decompressCmdObj.Start(); err != nil {
 			return nil, fmt.Errorf("could not start decompress command: %v", err)
 		}
-		mksquashfsCmdArgs := append([]string{"-", fsPath, "-tar"}, mksquashfsArgs...)
-		mksquashfsCmdObj := exec.CommandContext(ctx, mksquashfsPath, mksquashfsCmdArgs...)
-		mksquashfsCmdObj.Stdin = decompressPipe
-		output, err := mksquashfsCmdObj.CombinedOutput()
+
+		mkfsCmdObj := exec.CommandContext(ctx, mkfs.path, commandArgs(fsPath)...)
+		mkfsCmdObj.Stdin = decompressPipe
+		output, err := mkfsCmdObj.CombinedOutput()
 		if err != nil {
 			decompressCmdObj.Wait()
-			return nil, fmt.Errorf("mksquashfs command failed: %v: %s", err, output)
+			return nil, fmt.Errorf("%s command failed: %v: %s", mkfs.binary, err, output)
 		}
 		decompressCmdObj.Wait()
 		if progressBar != nil {
@@ -174,8 +253,7 @@ func (tp *TarPacker) Pack(ctx context.Context) (*types.Bundle, error) {
 			defer tarFile.Close()
 		}
 
-		mksquashfsArgs = append([]string{"-", fsPath, "-tar"}, mksquashfsArgs...)
-		cmd := exec.CommandContext(ctx, mksquashfsPath, mksquashfsArgs...)
+		cmd := exec.CommandContext(ctx, mkfs.path, commandArgs(fsPath)...)
 
 		if progressBar != nil {
 			tarReader := progressBar.ProxyReader(tarFile)
@@ -187,7 +265,7 @@ func (tp *TarPacker) Pack(ctx context.Context) (*types.Bundle, error) {
 
 		output, err := cmd.CombinedOutput()
 		if err != nil {
-			return nil, fmt.Errorf("mksquashfs command failed: %v: %s", err, output)
+			return nil, fmt.Errorf("%s command failed: %v: %s", mkfs.binary, err, output)
 		}
 		if progressBar != nil {
 			progressBar.Wait()

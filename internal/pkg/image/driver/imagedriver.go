@@ -24,6 +24,7 @@ import (
 
 	"github.com/apptainer/apptainer/internal/pkg/buildcfg"
 	"github.com/apptainer/apptainer/internal/pkg/util/bin"
+	"github.com/apptainer/apptainer/internal/pkg/util/fs/erofs"
 	"github.com/apptainer/apptainer/internal/pkg/util/fs/squashfs"
 	"github.com/apptainer/apptainer/pkg/image"
 	"github.com/apptainer/apptainer/pkg/sylog"
@@ -60,6 +61,7 @@ type fuseappsDriver struct {
 	overlayFeature fuseappsFeature
 	gocryptFeature fuseappsFeature
 	archiveFeature fuseappsFeature
+	erofsFeature   fuseappsFeature
 	features       image.DriverFeature
 	cmdPrefix      []string
 	squashSetUID   bool
@@ -107,6 +109,7 @@ func InitImageDrivers(register, unprivileged bool, fileconf *apptainerconf.File,
 	var overlayFeature fuseappsFeature
 	var gocryptFeature fuseappsFeature
 	var archiveFeature fuseappsFeature
+	var erofsFeature fuseappsFeature
 	var features image.DriverFeature
 	// Always initialize the SquashFeature because it is needed by
 	// the GocryptFeature which can be used even in privileged mode.
@@ -123,6 +126,13 @@ func InitImageDrivers(register, unprivileged bool, fileconf *apptainerconf.File,
 	if unprivileged || !fileconf.AllowSetuidMountExtfs {
 		if ext3Feature.init("fuse2fs", "mount EXT3 filesystems", desiredFeatures&image.Ext3Feature) {
 			features |= image.Ext3Feature
+		}
+	}
+	// erofs: use the FUSE driver when unprivileged or when kernel
+	// setuid erofs mounts are not allowed, the same way squashfs is gated.
+	if unprivileged || !erofs.SetuidMountAllowed(fileconf) {
+		if erofsFeature.init("erofsfuse", "mount SIF or other erofs files", desiredFeatures&image.ErofsFeature) {
+			features |= image.ErofsFeature
 		}
 	}
 	// Always initialize the OverlayFeature because the kernel overlay
@@ -171,7 +181,7 @@ func InitImageDrivers(register, unprivileged bool, fileconf *apptainerconf.File,
 		_ = cmd.Wait()
 	}
 
-	if squashFeature.cmdPath != "" || ext3Feature.cmdPath != "" || overlayFeature.cmdPath != "" || gocryptFeature.cmdPath != "" || archiveFeature.cmdPath != "" {
+	if squashFeature.cmdPath != "" || ext3Feature.cmdPath != "" || overlayFeature.cmdPath != "" || gocryptFeature.cmdPath != "" || archiveFeature.cmdPath != "" || erofsFeature.cmdPath != "" {
 		sylog.Debugf("Setting ImageDriver to %v", DriverName)
 		fileconf.ImageDriver = DriverName
 		if register {
@@ -181,6 +191,7 @@ func InitImageDrivers(register, unprivileged bool, fileconf *apptainerconf.File,
 				overlayFeature: overlayFeature,
 				gocryptFeature: gocryptFeature,
 				archiveFeature: archiveFeature,
+				erofsFeature:   erofsFeature,
 				features:       features,
 				cmdPrefix:      []string{},
 				squashSetUID:   squashSetUID,
@@ -262,6 +273,23 @@ func (d *fuseappsDriver) Mount(params *image.MountParams, _ image.MountFunc) err
 			optsStr += ",offset=" + strconv.FormatUint(params.Offset, 10)
 		}
 		cmdArgs = append(cmdArgs, f.cmdPath, "-f")
+		if optsStr != "" {
+			cmdArgs = append(cmdArgs, "-o", optsStr[1:])
+		}
+		cmdArgs = append(cmdArgs, params.Source, params.Target)
+		cmd = exec.Command(cmdArgs[0], cmdArgs[1:]...)
+	case "erofs":
+		// erofsfuse does not support -o uid=/-o gid= for runtime
+		// remapping, so unlike squashfs we only pass the remaining
+		// (common) FUSE options; the kernel does the uid mapping in
+		// the primary fakeroot flow.
+		f = &d.erofsFeature
+		cmdArgs = append(cmdArgs, f.cmdPath, "-f")
+		if params.Offset > 0 {
+			// erofsfuse parses --offset= as its own option, not a
+			// FUSE -o option.
+			cmdArgs = append(cmdArgs, "--offset="+strconv.FormatUint(params.Offset, 10))
+		}
 		if optsStr != "" {
 			cmdArgs = append(cmdArgs, "-o", optsStr[1:])
 		}

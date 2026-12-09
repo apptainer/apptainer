@@ -413,6 +413,133 @@ func (c imgBuildTests) buildExtraArgs(t *testing.T) {
 	)
 }
 
+func (c imgBuildTests) buildErofs(t *testing.T) {
+	e2e.EnsureImage(t, c.env)
+
+	tmpdir, cleanup := c.tempDir(t, "build-erofs")
+	t.Cleanup(func() {
+		if !t.Failed() {
+			cleanup()
+		}
+	})
+	liDefFile := e2e.PrepareDefFile(e2e.DefFileDetails{
+		Bootstrap: "localimage",
+		From:      c.env.ImagePath,
+	})
+	t.Cleanup(func() {
+		if !t.Failed() {
+			os.Remove(liDefFile)
+		}
+	})
+
+	img := path.Join(tmpdir, "test.sif")
+
+	profiles := []e2e.Profile{e2e.UserNamespaceProfile}
+	for _, profile := range profiles {
+		t.Run(profile.String(), func(t *testing.T) {
+			c.env.RunApptainer(
+				t,
+				e2e.WithProfile(profile),
+				e2e.WithCommand("build"),
+				e2e.WithArgs("--erofs", img, liDefFile),
+				e2e.WithEnv(append(os.Environ(), "APPTAINER_VERBOSE=true")),
+				e2e.ExpectExit(0),
+			)
+			// Smoke run the freshly-built erofs SIF to make sure it can be
+			// mounted (kernel or erofsfuse) and that the container starts.
+			c.env.RunApptainer(
+				t,
+				e2e.WithProfile(profile),
+				e2e.WithCommand("exec"),
+				e2e.WithArgs(img, "true"),
+				e2e.ExpectExit(0),
+			)
+		})
+	}
+}
+
+func (c imgBuildTests) buildErofsExtraArgs(t *testing.T) {
+	e2e.EnsureImage(t, c.env)
+
+	tmpdir, cleanup := c.tempDir(t, "build-erofs-args")
+	t.Cleanup(func() {
+		if !t.Failed() {
+			cleanup()
+		}
+	})
+	liDefFile := e2e.PrepareDefFile(e2e.DefFileDetails{
+		Bootstrap: "localimage",
+		From:      c.env.ImagePath,
+	})
+	t.Cleanup(func() {
+		if !t.Failed() {
+			os.Remove(liDefFile)
+		}
+	})
+
+	img := path.Join(tmpdir, "test.sif")
+
+	// Use zstd compression to exercise --mkerofs-args.
+	c.env.RunApptainer(
+		t,
+		e2e.WithProfile(e2e.UserNamespaceProfile),
+		e2e.WithCommand("build"),
+		e2e.WithArgs("--erofs", "--mkerofs-args", "-z", "zstd", img, liDefFile),
+		e2e.ExpectExit(0),
+	)
+
+	c.env.RunApptainer(
+		t,
+		e2e.WithProfile(e2e.UserNamespaceProfile),
+		e2e.WithCommand("exec"),
+		e2e.WithArgs(img, "true"),
+		e2e.ExpectExit(0),
+	)
+}
+
+func (c imgBuildTests) buildErofsNotCompatibleWith(t *testing.T) {
+	e2e.EnsureImage(t, c.env)
+
+	tmpdir, cleanup := c.tempDir(t, "build-erofs-conflict")
+	t.Cleanup(func() {
+		if !t.Failed() {
+			cleanup()
+		}
+	})
+	liDefFile := e2e.PrepareDefFile(e2e.DefFileDetails{
+		Bootstrap: "localimage",
+		From:      c.env.ImagePath,
+	})
+	t.Cleanup(func() {
+		if !t.Failed() {
+			os.Remove(liDefFile)
+		}
+	})
+
+	img := path.Join(tmpdir, "test.sif")
+
+	conflictCases := []struct {
+		name string
+		args []string
+	}{
+		{"erofs+sandbox", []string{"--erofs", "--sandbox"}},
+	}
+	for _, tc := range conflictCases {
+		t.Run(tc.name, func(t *testing.T) {
+			c.env.RunApptainer(
+				t,
+				e2e.WithProfile(e2e.UserNamespaceProfile),
+				e2e.WithCommand("build"),
+				e2e.WithArgs(append(tc.args, img, liDefFile)...),
+				// --erofs + --encrypt is validated in preRun by sylog.Fatalf.
+				// --erofs + --sandbox is validated the same way and should
+				// terminate at 255.
+				e2e.ExpectExit(255),
+			)
+		})
+	}
+}
+
 func (c imgBuildTests) badPath(t *testing.T) {
 	dn, cleanup := c.tempDir(t, "bad-path")
 	t.Cleanup(func() {
@@ -2643,6 +2770,126 @@ func (c imgBuildTests) buildDataPartitionFromTargz(t *testing.T) {
 	c.ensureImageHasDataPartition(t, img)
 }
 
+// makeErofsImage builds a bare erofs image from a directory tree.
+func makeErofsImage(t *testing.T, srcDir, dest string) {
+	t.Helper()
+	if err := exec.Command("mkfs.erofs", dest, srcDir).Run(); err != nil {
+		t.Fatalf("unexpected error building erofs image: %+v", err)
+	}
+}
+
+func (c imgBuildTests) buildDataPartitionFromTarErofs(t *testing.T) {
+	require.Command(t, "mkfs.erofs")
+	require.Command(t, "tar")
+
+	tmpdir, cleanup := c.tempDir(t, "build-data-erofs-tar")
+	t.Cleanup(func() {
+		if !t.Failed() {
+			cleanup()
+		}
+	})
+
+	tarImage := filepath.Join(tmpdir, "test.tar")
+	tarDir, err := os.MkdirTemp(tmpdir, "tar-root-")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testFile := filepath.Join(tarDir, "testfile")
+	if err := os.WriteFile(testFile, []byte("test content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := exec.Command("tar", "-cf", tarImage, "-C", tarDir, "testfile").Run(); err != nil {
+		t.Fatalf("unexpected error while creating tar: %+v", err)
+	}
+
+	img := path.Join(tmpdir, "test.sif")
+
+	c.env.RunApptainer(
+		t,
+		e2e.WithProfile(e2e.UserNamespaceProfile),
+		e2e.WithCommand("build"),
+		e2e.WithArgs("--data", "--erofs", img, tarImage),
+		e2e.WithEnv(append(os.Environ(), "APPTAINER_VERBOSE=true")),
+		e2e.ExpectExit(0),
+	)
+
+	c.ensureImageHasDataPartition(t, img)
+}
+
+func (c imgBuildTests) buildDataPartitionFromErofsFile(t *testing.T) {
+	require.Command(t, "mkfs.erofs")
+
+	tmpdir, cleanup := c.tempDir(t, "build-data-erofs-file")
+	t.Cleanup(func() {
+		if !t.Failed() {
+			cleanup()
+		}
+	})
+
+	erofsImage := filepath.Join(tmpdir, "test.erofs")
+	srcDir, err := os.MkdirTemp(tmpdir, "erofs-root-")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testFile := filepath.Join(srcDir, "testfile")
+	if err := os.WriteFile(testFile, []byte("test content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	makeErofsImage(t, srcDir, erofsImage)
+
+	img := path.Join(tmpdir, "test.sif")
+
+	c.env.RunApptainer(
+		t,
+		e2e.WithProfile(e2e.UserNamespaceProfile),
+		e2e.WithCommand("build"),
+		e2e.WithArgs("--data", img, erofsImage),
+		e2e.WithEnv(append(os.Environ(), "APPTAINER_VERBOSE=true")),
+		e2e.ExpectExit(0),
+	)
+
+	c.ensureImageHasDataPartition(t, img)
+}
+
+func (c imgBuildTests) buildFromErofsFile(t *testing.T) {
+	require.Command(t, "mkfs.erofs")
+
+	tmpdir, cleanup := c.tempDir(t, "build-from-erofs")
+	t.Cleanup(func() {
+		if !t.Failed() {
+			cleanup()
+		}
+	})
+
+	erofsImage := filepath.Join(tmpdir, "test.erofs")
+	srcDir, err := os.MkdirTemp(tmpdir, "erofs-root-")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testFile := filepath.Join(srcDir, "testfile")
+	if err := os.WriteFile(testFile, []byte("test content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	makeErofsImage(t, srcDir, erofsImage)
+
+	img := path.Join(tmpdir, "test.sif")
+
+	c.env.RunApptainer(
+		t,
+		e2e.WithProfile(e2e.UserNamespaceProfile),
+		e2e.WithCommand("build"),
+		e2e.WithArgs("--erofs", img, erofsImage),
+		e2e.WithEnv(append(os.Environ(), "APPTAINER_VERBOSE=true")),
+		e2e.ExpectExit(0),
+	)
+}
+
 // E2ETests is the main func to trigger the test suite
 func E2ETests(env e2e.TestEnv) testhelper.Tests {
 	c := imgBuildTests{
@@ -2657,6 +2904,9 @@ func E2ETests(env e2e.TestEnv) testhelper.Tests {
 		"build encrypted with passphrase":        c.buildEncryptPassphrase,               // build encrypted images with passphrase
 		"definition":                             c.buildDefinition,                      // builds from definition template
 		"extra mksquashfs args":                  c.buildExtraArgs,                       // build with extra mksquashfs args
+		"build erofs SIF":                        c.buildErofs,                           // build a SIF whose root fs is erofs
+		"build erofs SIF with extra args":        c.buildErofsExtraArgs,                  // build an erofs SIF passing extra args to mkfs.erofs
+		"build erofs SIF disallowed options":     c.buildErofsNotCompatibleWith,          // --erofs rejects --sandbox
 		"from local image":                       c.buildLocalImage,                      // build and image from an existing image
 		"from":                                   c.buildFrom,                            // builds from definition file and URI
 		"multistage":                             c.buildMultiStageDefinition,            // multistage build from definition templates
@@ -2695,5 +2945,8 @@ func E2ETests(env e2e.TestEnv) testhelper.Tests {
 		"build with data part":                   c.buildDataPartition,                   // build sifs with data part
 		"build with data part from tar":          c.buildDataPartitionFromTar,            // build sifs with data part from tar
 		"build with data part from tar.gz":       c.buildDataPartitionFromTargz,          // build sifs with data part from tar.gz
+		"build with erofs data part from tar":    c.buildDataPartitionFromTarErofs,       // build erofs data part from tar
+		"build with data part from erofs":        c.buildDataPartitionFromErofsFile,      // build sifs data part from an existing erofs file
+		"build from erofs file":                  c.buildFromErofsFile,                   // build a SIF root fs from an existing erofs file
 	}
 }

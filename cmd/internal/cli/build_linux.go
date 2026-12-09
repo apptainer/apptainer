@@ -62,8 +62,8 @@ func fakerootExec(isDeffile, unprivEncrypt bool) {
 	args = append(args, path)
 
 	// Strip out fakeroot options, taking care to ignore a parameter
-	// to --mkquashfs-args because it has long options starting with
-	// a single hyphen
+	// to --mksquashfs-args or --mkerofs-args because they have long options
+	// starting with a single hyphen
 	preserveNext := false
 	for _, arg := range os.Args[1:] {
 		if preserveNext {
@@ -71,7 +71,7 @@ func fakerootExec(isDeffile, unprivEncrypt bool) {
 			preserveNext = false
 			continue
 		}
-		if arg == "--"+buildMksquashfsArgsFlag.Name {
+		if arg == "--"+buildMksquashfsArgsFlag.Name || arg == "--"+buildMkerofsArgsFlag.Name {
 			args = append(args, arg)
 			preserveNext = true
 			continue
@@ -418,6 +418,8 @@ func runBuildLocal(ctx context.Context, cmd *cobra.Command, dst, spec string, fa
 		SandboxTarget:      sandboxTarget,
 		DataPartition:      dataPartition,
 		MksquashfsArgs:     buildArgs.mksquashfsArgs,
+		UseErofs:           buildArgs.useErofs,
+		MkerofsArgs:        buildArgs.mkerofsArgs,
 		Binds:              buildArgs.bindPaths,
 		Unprivilege:        unprivilege,
 		ReqAuthFile:        reqAuthFile,

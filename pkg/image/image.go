@@ -40,6 +40,8 @@ const (
 	GOCRYPTFSSQUASHFS
 	// TAR constant for tar format
 	TAR
+	// EROFS constant for erofs format
+	EROFS
 )
 
 type Usage uint8
@@ -109,6 +111,7 @@ var registeredFormats = []struct {
 	{"sif", &sifFormat{}},
 	{"squashfs", &squashfsFormat{}},
 	{"ext3", &ext3Format{}},
+	{"erofs", &erofsFormat{}},
 	{"tar", &tarFormat{}},
 }
 
