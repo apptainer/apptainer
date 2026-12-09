@@ -40,6 +40,9 @@ apt-get install -y \
 apt-get install -y autoconf automake libtool pkg-config libfuse3-dev \
     zlib1g-dev liblzo2-dev liblz4-dev liblzma-dev libzstd-dev
 
+# for erofs-utils
+apt-get install -y libdeflate-dev
+
 # for libsubid support in Ubuntu 24.04+ or Debian 12+
 if { [ $OS_NAME = "Ubuntu" ] && [ $OS_MAJOR -ge 24 ]; } || \
 	{ [ $OS_NAME = "Debian" ] && [ $OS_MAJOR -ge 12 ]; }; then
