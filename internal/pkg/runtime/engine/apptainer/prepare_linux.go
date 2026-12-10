@@ -174,6 +174,10 @@ func (e *EngineOperations) PrepareConfig(starterConfig *starter.Config) error {
 	starterConfig.SetMasterPropagateMount(true)
 	starterConfig.SetNoNewPrivs(e.EngineConfig.OciConfig.Process.NoNewPrivileges)
 
+	if starterConfig.GetIsSUID() {
+		// In suid mode don't trust any CdiSpec passed in
+		e.EngineConfig.JSON.CdiSpec = specs.Spec{}
+	}
 	if len(e.EngineConfig.JSON.Devices) > 0 {
 		// Initialize the CDI Spec if devices specified
 		cdiDirs := e.EngineConfig.JSON.CdiDirs
@@ -197,8 +201,9 @@ func (e *EngineOperations) PrepareConfig(starterConfig *starter.Config) error {
 			return fmt.Errorf("while setting up CDI devices: %w", err)
 		}
 		// The setuid starter's RPC server is host root, so the hooks
-		// would run as root, which is why nvidia-container-cli is refused
-		// there; the device's mounts, nodes and environment still apply.
+		// would run with elevated capabilities, which is why
+		// nvidia-container-cli is refused there; the device's mounts,
+		// nodes and environment still apply.
 		if starterConfig.GetIsSUID() && e.EngineConfig.JSON.CdiSpec.Hooks != nil {
 			sylog.Warningf("Skipping the CDI device hooks in setuid mode")
 			e.EngineConfig.JSON.CdiSpec.Hooks = nil
