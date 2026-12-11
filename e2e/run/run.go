@@ -601,10 +601,6 @@ func (c ctx) testAddPackageWithFakerootAndTmpfs(t *testing.T) {
 	)
 
 	// running under the mode 3(https://apptainer.org/docs/user/main/fakeroot.html)
-	overlaydir, err := os.MkdirTemp(tempDir, "overlaymode3")
-	if err != nil {
-		t.Fatalf("could not create overlaymode3 folder inside tempdir: %s", tempDir)
-	}
 	singleOwnerSif := filepath.Join(tempDir, "singleowner.sif")
 	// first make a copy of the container that is all one owner
 	c.env.RunApptainer(
@@ -618,12 +614,7 @@ func (c ctx) testAddPackageWithFakerootAndTmpfs(t *testing.T) {
 		t,
 		e2e.WithProfile(e2e.FakerootProfile),
 		e2e.WithCommand("exec"),
-		// This works with --writable-tmpfs interactively, but somehow
-		// gives postinstall errors about a missing 'diff' command when
-		// using it on ubuntu 22.04, so use overlay instead.
-		// See https://github.com/apptainer/apptainer/issues/1124
-		e2e.WithArgs("--userns", "--overlay", overlaydir, "--ignore-subuid", singleOwnerSif, "sh", "-c", "apt-get update && apt-get install -y openssh-client"),
-		// e2e.WithArgs("--userns", "--writable-tmpfs", "--ignore-subuid", singleOwnerSif, "sh", "-c", "apt-get update && apt-get install -y openssh-client"),
+		e2e.WithArgs("--userns", "--writable-tmpfs", "--ignore-subuid", singleOwnerSif, "sh", "-c", "apt-get update && apt-get install -y openssh-client"),
 		e2e.ExpectExit(0),
 	)
 
