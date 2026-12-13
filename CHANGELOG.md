@@ -45,6 +45,11 @@ Changes since 1.6.x
   APPTAINER_BINDPATH, APPTAINER_MOUNT and APPTAINER_WRITABLE_TMPFS.  In
   particular, note that APPTAINER_BIND is now ignored when running a build
   command.
+- Honor the `errnoRet` and `defaultErrnoRet` values of a seccomp profile
+  given with `--security seccomp:<file>`. Previously every `SCMP_ACT_ERRNO`
+  action returned `EPERM`. Actions that don't specify an errno still
+  return `EPERM`. In the default profile the `socket` rule now returns
+  `EINVAL` instead of `EPERM`.
 
 ## v1.6.x changes
 
