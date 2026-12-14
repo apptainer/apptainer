@@ -46,6 +46,10 @@ Changes since 1.6.x
   particular, note that APPTAINER_BIND is now ignored when running a build
   command.
 - Update minimum go to 1.27.
+- Fix `--bind` parsing. A `^` in a path no longer splits it into two binds.
+  Escaped colons and commas (`\:` and `\,`) now work in the destination as
+  well as the source, and no longer add a stray bind or drop the bind that
+  follows.
 
 ## v1.6.x changes
 
