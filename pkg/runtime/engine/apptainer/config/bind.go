@@ -83,7 +83,8 @@ func (b *BindPath) Readonly() bool {
 // ParseBindPath parses a an array of strings each specifying one or
 // more (comma separated) bind paths in src[:dst[:options]] format, and
 // returns all encountered bind paths as a slice. Options may be simple
-// flags, e.g. 'rw', or take a value, e.g. 'id=2'.
+// flags, e.g. 'rw', or take a value, e.g. 'id=2'. A comma or colon that
+// is part of a path is escaped with a backslash.
 func ParseBindPath(paths []string) ([]BindPath, error) {
 	var binds []BindPath
 
@@ -96,7 +97,9 @@ func ParseBindPath(paths []string) ([]BindPath, error) {
 	// source1:destination1:option1,option2
 	// source1,source2
 	// source1:destination1:option1,source2
-	re := regexp.MustCompile(`([^,^:]+:?)`)
+	//
+	// An escaped comma or colon does not end a field.
+	re := regexp.MustCompile(`(?:\\[,:]|[^,:])+:?`)
 
 	// with the regex above we get string array:
 	// - source1 -> [source1]
@@ -105,12 +108,11 @@ func ParseBindPath(paths []string) ([]BindPath, error) {
 	// - source1:destination1:option1,option2 -> [source1:, destination1:, option1, option2]
 
 	for _, path := range paths {
-		concatComma := false
-		concatColon := false
 		bind := ""
 		elem := 0
 
 		for _, m := range re.FindAllString(path, -1) {
+			// newBindPath unescapes, once the fields and options are split
 			s := strings.TrimSpace(m)
 
 			isOption := false
@@ -133,7 +135,7 @@ func ParseBindPath(paths []string) ([]BindPath, error) {
 				// if the bind variable ends with a colon, add the remaining
 				// string to it and parse it as an option in newBindPath to
 				// catch invalid options
-				if bind != "" && bind[len(bind)-1] == ':' {
+				if endsWithColon(bind) {
 					bind += s
 				}
 				bp, err := newBindPath(bind)
@@ -145,30 +147,11 @@ func ParseBindPath(paths []string) ([]BindPath, error) {
 				bind = ""
 			}
 
-			if elem == 0 {
-				// escaped commas and colons
-				if (len(s) > 0 && s[len(s)-1] == '\\') || concatComma {
-					if !concatComma {
-						bind += s[:len(s)-1] + ","
-					} else {
-						bind += s
-						elem++
-					}
-					concatComma = !concatComma
-					continue
-				} else if (len(s) >= 2 && s[len(s)-2] == '\\' && s[len(s)-1] == ':') || concatColon {
-					bind += s
-					if concatColon {
-						elem++
-					}
-					concatColon = !concatColon
-					continue
-				} else if bind == "" {
-					bind = s
-				}
+			if elem == 0 && bind == "" {
+				bind = s
 			}
 
-			isColon := bind != "" && bind[len(bind)-1] == ':'
+			isColon := endsWithColon(bind)
 
 			// options are taken only if the bind has a source
 			// and a destination
@@ -216,6 +199,11 @@ func ParseBindPath(paths []string) ([]BindPath, error) {
 	return binds, nil
 }
 
+// endsWithColon reports whether str ends with a colon that is not escaped.
+func endsWithColon(str string) bool {
+	return strings.HasSuffix(str, ":") && !strings.HasSuffix(str, `\:`)
+}
+
 func splitBy(str string, sep byte) []string {
 	re := regexp.MustCompile(fmt.Sprintf(`(?m)([^\\]%c)`, sep))
 	indexes := re.FindAllStringIndex(str, -1)
@@ -235,6 +223,21 @@ func splitBy(str string, sep byte) []string {
 	return append(list, str)
 }
 
+// splitOptions splits str on the commas that are not escaped.
+func splitOptions(str string) []string {
+	var list []string
+	start := 0
+
+	for i := range len(str) {
+		if str[i] == ',' && (i == 0 || str[i-1] != '\\') {
+			list = append(list, str[start:i])
+			start = i + 1
+		}
+	}
+
+	return append(list, str[start:])
+}
+
 // newBindPath returns BindPath record based on the provided bind
 // string argument and ensures that the options are valid.
 func newBindPath(bind string) (BindPath, error) {
@@ -250,7 +253,9 @@ func newBindPath(bind string) (BindPath, error) {
 		)
 	}
 
-	bp.Source = strings.ReplaceAll(splitted[0], "\\:", ":")
+	unescape := strings.NewReplacer(`\:`, ":", `\,`, ",")
+
+	bp.Source = unescape.Replace(splitted[0])
 	if bp.Source == "" {
 		return bp, fmt.Errorf("empty bind source for bind path %q", bind)
 	}
@@ -258,13 +263,14 @@ func newBindPath(bind string) (BindPath, error) {
 	bp.Destination = bp.Source
 
 	if len(splitted) > 1 {
-		bp.Destination = splitted[1]
+		bp.Destination = unescape.Replace(splitted[1])
 	}
 
 	if len(splitted) > 2 {
 		bp.Options = make(map[string]*BindOption)
 
-		for _, value := range strings.Split(splitted[2], ",") {
+		for _, value := range splitOptions(splitted[2]) {
+			value = unescape.Replace(value)
 			valid := false
 			for optName, isFlag := range bindOptions {
 				if isFlag && optName == value {
