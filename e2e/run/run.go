@@ -266,7 +266,7 @@ func (c ctx) testFuseSquashMount(t *testing.T) {
 	)
 }
 
-// testRunCDI checks that passing --device and --cdi-dirs work as expected
+//nolint:maintidx
 func (c ctx) testRunCDI(t *testing.T) {
 	// Ensure we have an ORAS image to pull; this also builds the SIF and pushes
 	// it to the local registry so pulling from oras:// works reliably.
@@ -313,6 +313,92 @@ func (c ctx) testRunCDI(t *testing.T) {
 	}
 
 	imageRef := c.env.OrasTestImage
+
+	// CDI createRuntime and createContainer hooks should run in a user
+	// namespace, but must be skipped when running through the setuid starter.
+	hookScript := filepath.Join(tempDir, "cdi-hook")
+	if err := os.WriteFile(hookScript, []byte("#!/bin/sh\nprintf hook-ran > \"$1\"\n"), 0o755); err != nil {
+		t.Fatalf("failed to create CDI hook: %v", err)
+	}
+	createRuntimeMarker := filepath.Join(tempDir, "create-runtime")
+	createContainerMarker := filepath.Join(tempDir, "create-container")
+	hookCDIJSON := fmt.Sprintf(`{
+		"cdiVersion": "0.5.0",
+		"kind": "apptainer.org/hooks",
+		"devices": [{
+			"name": "testHooks",
+			"containerEdits": {
+				"hooks": [
+					{"hookName": "createRuntime", "path": %q, "args": [%q, %q]},
+					{"hookName": "createContainer", "path": %q, "args": [%q, %q]}
+				]
+			}
+		}]
+	}`, hookScript, hookScript, createRuntimeMarker, hookScript, hookScript, createContainerMarker)
+	const systemCDIDir = "/var/run/cdi"
+	hookCDIFile := filepath.Join(systemCDIDir, fmt.Sprintf("apptainer-e2e-%s.json", filepath.Base(tempDir)))
+	e2e.Privileged(func(t *testing.T) {
+		if _, err := os.Stat(systemCDIDir); os.IsNotExist(err) {
+			if err := os.MkdirAll(systemCDIDir, 0o755); err != nil {
+				t.Fatalf("failed to create CDI dir %s: %v", systemCDIDir, err)
+			}
+		} else if err != nil {
+			t.Fatalf("failed to stat CDI dir %s: %v", systemCDIDir, err)
+		}
+		if err := os.WriteFile(hookCDIFile, []byte(hookCDIJSON), 0o644); err != nil {
+			t.Fatalf("failed to create CDI hook JSON file: %v", err)
+		}
+	})(t)
+	t.Cleanup(func() {
+		e2e.Privileged(func(t *testing.T) {
+			if err := os.Remove(hookCDIFile); err != nil && !os.IsNotExist(err) {
+				t.Errorf("failed to remove CDI hook JSON file: %v", err)
+			}
+		})(t)
+	})
+
+	hookTests := []struct {
+		name       string
+		profile    e2e.Profile
+		expectHook bool
+	}{
+		{
+			name:       "hooks-skipped-suid",
+			profile:    e2e.UserProfile,
+			expectHook: false,
+		},
+		{
+			name:       "hooks-run-userns",
+			profile:    e2e.UserNamespaceProfile,
+			expectHook: true,
+		},
+	}
+	for _, tt := range hookTests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, marker := range []string{createRuntimeMarker, createContainerMarker} {
+				if err := os.Remove(marker); err != nil && !os.IsNotExist(err) {
+					t.Fatalf("failed to reset CDI hook marker %s: %v", marker, err)
+				}
+			}
+
+			c.env.RunApptainer(
+				t,
+				e2e.WithProfile(tt.profile),
+				e2e.WithCommand("exec"),
+				e2e.WithArgs("--device", "apptainer.org/hooks=testHooks", imageRef, "true"),
+				e2e.ExpectExit(0),
+			)
+
+			for _, marker := range []string{createRuntimeMarker, createContainerMarker} {
+				_, err := os.Stat(marker)
+				if tt.expectHook && err != nil {
+					t.Errorf("expected CDI hook marker %s: %v", marker, err)
+				} else if !tt.expectHook && !os.IsNotExist(err) {
+					t.Errorf("did not expect CDI hook marker %s (stat error: %v)", marker, err)
+				}
+			}
+		})
+	}
 
 	cdiOptTests := []struct {
 		name       string

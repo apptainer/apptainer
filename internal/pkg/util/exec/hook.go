@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/apptainer/apptainer/pkg/sylog"
 	"github.com/apptainer/apptainer/pkg/util/capabilities"
 	"github.com/opencontainers/runtime-spec/specs-go"
 )
@@ -71,6 +72,7 @@ func Hook(ctx context.Context, hook *specs.Hook, state *specs.State) error {
 	cmd.Args = hook.Args
 	cmd.SysProcAttr = &syscall.SysProcAttr{AmbientCaps: caps}
 
+	sylog.Verbosef("Executing hook %s", hook.Path)
 	err = cmd.Start()
 	if err != nil {
 		return fmt.Errorf("failed to execute hook %s: %s", hook.Path, err)
