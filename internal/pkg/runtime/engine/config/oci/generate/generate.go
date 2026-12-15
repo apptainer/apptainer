@@ -221,6 +221,14 @@ func (g *Generator) AddLinuxGIDMapping(host, container, size uint32) {
 	g.Config.Linux.GIDMappings = append(g.Config.Linux.GIDMappings, idMapping)
 }
 
+// ResetLinuxIDMappings resets UID/GID mappings.
+func (g *Generator) ResetLinuxIDMappings() {
+	g.initLinux()
+
+	g.Config.Linux.UIDMappings = nil
+	g.Config.Linux.GIDMappings = nil
+}
+
 // AddProcessRlimits adds a container process rlimit.
 func (g *Generator) AddProcessRlimits(rType string, rHard uint64, rSoft uint64) {
 	g.initProcess()
