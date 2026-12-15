@@ -749,6 +749,9 @@ func (e *EngineOperations) prepareContainerConfig(starterConfig *starter.Config)
 			}
 		}
 
+		// reset mappings to prevent users from injecting their owns
+		e.EngineConfig.OciConfig.ResetLinuxIDMappings()
+
 		getIDRange := fakerootutil.GetIDRange
 
 		callbackType := (fakerootcallback.UserMapping)(nil)
