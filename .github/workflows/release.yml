@@ -45,6 +45,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
+          persist-credentials: false
       - run: git fetch --prune --unshallow --tags --force
 
       - name: Check if release is needed because tag matches latest annotated
@@ -63,9 +64,9 @@ jobs:
               echo "scripts/get-version output $GETVERSION did not match requested $GITTAG or $GITTAG+*"
               exit 1
             fi
-            # change the output of scripts/get-version to match the tag
-            echo "$GITTAG" > VERSION
           fi
+          # set the output of scripts/get-version to always match the tag
+          echo "$GITTAG" > VERSION
           echo "git-tag=$GITTAG" >> "$GITHUB_OUTPUT"
 
       - name: Check out selected dispatch branch dist files
@@ -82,11 +83,11 @@ jobs:
           rm -rf dist
           mv dispatch-source/dist dist
           rm -rf dispatch-source
+          git add -A -- dist
 
       - name: Archive prepared source
         run: |
-          # Git metadata and its checkout token are not needed downstream.
-          tar --exclude=./.git -czf "$RUNNER_TEMP/release-source.tar.gz" .
+          tar -czf "$RUNNER_TEMP/release-source.tar.gz" .
 
       - name: Upload prepared source
         uses: actions/upload-artifact@v4
