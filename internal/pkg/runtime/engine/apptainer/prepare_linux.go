@@ -194,7 +194,7 @@ func (e *EngineOperations) PrepareConfig(starterConfig *starter.Config) error {
 			sylog.Debugf("Adding CDI device %s", device)
 		}
 		if err := cdi.AddCdiDevices(&e.EngineConfig.JSON.CdiSpec, devices, cdiDirs); err != nil {
-			return fmt.Errorf("while setting up CDI devices: %w", err)
+			return fmt.Errorf("while adding CDI devices: %w", err)
 		}
 		// The setuid starter's RPC server is host root, so the hooks
 		// would run as root, which is why nvidia-container-cli is refused
