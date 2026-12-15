@@ -468,9 +468,15 @@ elif [[ "$HERE" != /* ]]; then
 fi
 PARENT="${HERE%/*}"
 #_WRAPPER_EXEC_CMD and _WRAPPER_ARG0 are sometimes used by apptainer
-REALME=$PARENT/libexec/$BASEME
+REALME="$PARENT/libexec/$BASEME"
 ARG0="${_WRAPPER_ARG0:-$REALME}"
-LD_LIBRARY_PATH=$PARENT/lib ${_WRAPPER_EXEC_CMD:-exec -a "$ARG0"} $REALME "$@"
+export LD_LIBRARY_PATH="$PARENT/lib"
+if [ -n "$_WRAPPER_EXEC_CMD" ]; then
+	read -r -a EXEC_CMD <<< "$_WRAPPER_EXEC_CMD"
+	"${EXEC_CMD[@]}" "$REALME" "$@"
+else
+	exec -a "$ARG0" "$REALME" "$@"
+fi
 !EOF!
 chmod +x utils/bin/.wrapper
 for TOOL in utils/libexec/*; do
@@ -491,9 +497,15 @@ elif [[ "$HERE" != /* ]]; then
 fi
 PARENT="${HERE%/*}"
 GGPARENT="${PARENT%/*/*}"
-REALME=$PARENT/libexec/$BASEME
+REALME="$PARENT/libexec/$BASEME"
 ARG0="${_WRAPPER_ARG0:-$REALME}"
-LD_LIBRARY_PATH=$GGPARENT/utils/lib PATH=$GGPARENT/utils/bin:$PATH ${_WRAPPER_EXEC_CMD:-exec -a "$ARG0"} $REALME "$@"
+export LD_LIBRARY_PATH="$GGPARENT/utils/lib" PATH="$GGPARENT/utils/bin:$PATH"
+if [ -n "$_WRAPPER_EXEC_CMD" ]; then
+	read -r -a EXEC_CMD <<< "$_WRAPPER_EXEC_CMD"
+	"${EXEC_CMD[@]}" "$REALME" "$@"
+else
+	exec -a "$ARG0" "$REALME" "$@"
+fi
 !EOF!
 chmod +x libexec/apptainer/bin/.wrapper
 for TOOL in libexec/apptainer/bin/*; do
@@ -506,7 +518,7 @@ echo "Creating bin/apptainer and bin/singularity"
 mkdir -p bin
 cat >bin/apptainer <<'!EOF!'
 #!/bin/bash
-ME="$(/usr/bin/realpath $0)"
+ME="$(/usr/bin/realpath "$0")"
 HERE="${ME%/*}"
 BASEPATH="${HERE%/*}"
 ARCH="$(uname -m)"
@@ -522,7 +534,7 @@ fi
 if [ -n "$LD_LIBRARY_PATH" ]; then
 	LD_LIBRARY_PATH="$LD_LIBRARY_PATH:"
 fi
-PATH=$APPTDIR/utils/bin:$PATH LD_LIBRARY_PATH="$LD_LIBRARY_PATH$APPTDIR/utils/lib" exec $APPTDIR/bin/apptainer "$@"
+PATH="$APPTDIR/utils/bin:$PATH" LD_LIBRARY_PATH="$LD_LIBRARY_PATH$APPTDIR/utils/lib" exec "$APPTDIR/bin/apptainer" "$@"
 !EOF!
 
 chmod +x bin/apptainer
