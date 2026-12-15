@@ -55,14 +55,14 @@ Changes since 1.6.1
 ### Security fixes
 
 - Fix for [GHSA-52rx-ccm8-39xv](https://github.com/apptainer/apptainer/security/advisories/GHSA-52rx-ccm8-39xv)
-   (CVE not yet assigned) which is a High severity local privilege
-   escalation in setuid installations that have also set up
-   `/etc/subuid` / `/etc/subgid` mapping for fakeroot.  This
-   vulnerability has been present for many years, since Singularity 3.3.0.
+  (CVE not yet assigned) which is a High severity local privilege
+  escalation in setuid installations that have also set up
+  `/etc/subuid` / `/etc/subgid` mapping for fakeroot.  This
+  vulnerability has been present for many years, since Singularity 3.3.0.
 - Fix for [GHSA-8mmh-fcmf-f73r](https://github.com/apptainer/apptainer/security/advisories/GHSA-8mmh-fcmf-f73r)
-   (CVE not yet assigned) which is a High severity local privilege
-   escalation in all setuid installations of version 1.6.0.  The
-   vulnerability is in the new CDI hook support.
+  (CVE not yet assigned) which is a High severity local privilege
+  escalation in all setuid installations of version 1.6.0.  The
+  vulnerability is in the new CDI hook support.
 
 ### Other changes
 
