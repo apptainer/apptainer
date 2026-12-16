@@ -8,7 +8,7 @@ require (
 	github.com/apex/log v1.9.0
 	github.com/apptainer/container-key-client v0.9.0
 	github.com/apptainer/container-library-client v1.5.0
-	github.com/apptainer/sif/v2 v2.25.0
+	github.com/apptainer/sif/v2 v2.25.1-0.20261209170658-115a15ff343f
 	github.com/astromechza/etcpwdparse v0.0.0-20170319193008-f0e5f0779716
 	github.com/blang/semver/v4 v4.0.0
 	github.com/buger/jsonparser v1.6.1

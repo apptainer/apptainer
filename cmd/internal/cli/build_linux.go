@@ -418,6 +418,8 @@ func runBuildLocal(ctx context.Context, cmd *cobra.Command, dst, spec string, fa
 		SandboxTarget:      sandboxTarget,
 		DataPartition:      dataPartition,
 		MksquashfsArgs:     buildArgs.mksquashfsArgs,
+		UseErofs:           buildArgs.useErofs,
+		MkerofsArgs:        buildArgs.mkerofsArgs,
 		Binds:              buildArgs.bindPaths,
 		Unprivilege:        unprivilege,
 		ReqAuthFile:        reqAuthFile,
