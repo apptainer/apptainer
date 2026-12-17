@@ -67,7 +67,8 @@ func createSIF(path string, b *types.Bundle, squashfile string, encOpts *encrypt
 	for _, name := range sorted {
 		if len(b.JSONObjects[name]) > 0 {
 			// data we need to create a definition file descriptor
-			in, err := sif.NewDescriptorInput(sif.DataGenericJSON, bytes.NewReader(b.JSONObjects[name]),
+			in, err := sif.NewDescriptorInput(
+				sif.DataGenericJSON, bytes.NewReader(b.JSONObjects[name]),
 				sif.OptObjectName(name),
 			)
 			if err != nil {
@@ -103,7 +104,8 @@ func createSIF(path string, b *types.Bundle, squashfile string, encOpts *encrypt
 	}
 
 	// data we need to create a system partition (or data) descriptor
-	parinput, err := sif.NewDescriptorInput(sif.DataPartition, fp,
+	parinput, err := sif.NewDescriptorInput(
+		sif.DataPartition, fp,
 		sif.OptPartitionMetadata(fs, pt, arch),
 	)
 	if err != nil {
@@ -124,7 +126,8 @@ func createSIF(path string, b *types.Bundle, squashfile string, encOpts *encrypt
 			if err != nil {
 				return err
 			}
-			part, err := sif.NewDescriptorInput(sif.DataCryptoMessage, bytes.NewReader(data),
+			part, err := sif.NewDescriptorInput(
+				sif.DataCryptoMessage, bytes.NewReader(data),
 				sif.OptLinkedID(syspartID),
 				sif.OptCryptoMessageMetadata(sif.FormatPEM, sif.MessageRSAOAEP),
 			)

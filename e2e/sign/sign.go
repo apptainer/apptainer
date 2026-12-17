@@ -148,7 +148,8 @@ func (c *ctx) sign(t *testing.T) {
 		imgPath := getImage(t)
 		defer os.Remove(imgPath)
 
-		c.RunApptainer(t,
+		c.RunApptainer(
+			t,
 			e2e.AsSubtest(tt.name),
 			e2e.WithProfile(e2e.UserProfile),
 			e2e.WithEnv(tt.envs),

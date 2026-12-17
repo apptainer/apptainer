@@ -70,7 +70,7 @@ func (cp *LibraryConveyorPacker) Get(ctx context.Context, b *types.Bundle) (err 
 		LibraryConfig: &client.Config{
 			BaseURL:   libraryURL,
 			AuthToken: authToken,
-			Logger:    (golog.Logger)(sylog.DebugLogger{}),
+			Logger:    golog.Logger(sylog.DebugLogger{}),
 		},
 	}
 	imagePath, err := library.Pull(ctx, b.Opts.ImgCache, imageRef, runtime.GOARCH, cp.b.TmpDir, pullOpts)

@@ -433,6 +433,7 @@ func E2ETests(env e2e.TestEnv) testhelper.Tests {
 				t.Run("attach", c.testOciAttach)
 				t.Run("run", c.testOciRun)
 				t.Run("help", c.testOciHelp)
-			})),
+			}),
+		),
 	}
 }

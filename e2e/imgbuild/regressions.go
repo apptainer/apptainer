@@ -499,7 +499,8 @@ from: %s
 			e2e.WithCommand("exec"),
 			e2e.WithArgs(
 				containerArg, "/bin/sh", "-c",
-				"grep leela /etc/passwd; grep planetexpress /etc/group"),
+				"grep leela /etc/passwd; grep planetexpress /etc/group",
+			),
 			e2e.ExpectExit(
 				0,
 				e2e.ExpectOutput(e2e.RegexMatch, `^leela:x`),
@@ -526,7 +527,8 @@ from: %s
 		testName = profile.String() + "SandboxToRun"
 		t.Run(testName, func(t *testing.T) {
 			sandboxDir, cleanup := e2e.MakeTempDir(
-				t, c.env.TestDir, fmt.Sprintf("issue1812-sandbox-%s-", testName), "")
+				t, c.env.TestDir, fmt.Sprintf("issue1812-sandbox-%s-", testName), "",
+			)
 			t.Cleanup(func() {
 				if !t.Failed() {
 					e2e.Privileged(cleanup)(t)
@@ -547,7 +549,8 @@ from: %s
 		testName = profile.String() + "RunToRun"
 		t.Run(testName, func(t *testing.T) {
 			sandboxDir, cleanup := e2e.MakeTempDir(
-				t, c.env.TestDir, fmt.Sprintf("issue1812-sandbox-%s-", testName), "")
+				t, c.env.TestDir, fmt.Sprintf("issue1812-sandbox-%s-", testName), "",
+			)
 			t.Cleanup(func() {
 				if !t.Failed() {
 					e2e.Privileged(cleanup)(t)
@@ -568,7 +571,8 @@ from: %s
 				e2e.WithCommand("exec"),
 				e2e.WithArgs(
 					"--writable", sandboxDir, "/bin/sh", "-c",
-					"adduser -D leela; addgroup planetexpress; addgroup leela planetexpress"),
+					"adduser -D leela; addgroup planetexpress; addgroup leela planetexpress",
+				),
 				e2e.ExpectExit(0),
 			)
 
@@ -592,7 +596,8 @@ from: %s
 				e2e.WithCommand("exec"),
 				e2e.WithArgs(
 					sifPath, "/bin/sh", "-c",
-					"adduser -D leela; addgroup planetexpress; addgroup leela planetexpress"),
+					"adduser -D leela; addgroup planetexpress; addgroup leela planetexpress",
+				),
 				e2e.ExpectExit(
 					1,
 					e2e.ExpectError(e2e.ContainMatch, "Read-only file system"),

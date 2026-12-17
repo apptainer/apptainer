@@ -71,7 +71,8 @@ func TestSIFInitializer(t *testing.T) {
 	}
 
 	onePart := func() (sif.DescriptorInput, error) {
-		return sif.NewDescriptorInput(sif.DataPartition, bytes.NewReader(b),
+		return sif.NewDescriptorInput(
+			sif.DataPartition, bytes.NewReader(b),
 			sif.OptPartitionMetadata(sif.FsSquash, sif.PartSystem, runtime.GOARCH),
 		)
 	}
@@ -81,19 +82,22 @@ func TestSIFInitializer(t *testing.T) {
 	}
 
 	primPartOtherArch := func() (sif.DescriptorInput, error) {
-		return sif.NewDescriptorInput(sif.DataPartition, bytes.NewReader(b),
+		return sif.NewDescriptorInput(
+			sif.DataPartition, bytes.NewReader(b),
 			sif.OptPartitionMetadata(sif.FsSquash, sif.PartPrimSys, "s390x"),
 		)
 	}
 
 	primPart := func() (sif.DescriptorInput, error) {
-		return sif.NewDescriptorInput(sif.DataPartition, bytes.NewReader(b),
+		return sif.NewDescriptorInput(
+			sif.DataPartition, bytes.NewReader(b),
 			sif.OptPartitionMetadata(sif.FsSquash, sif.PartPrimSys, runtime.GOARCH),
 		)
 	}
 
 	overlayPart := func() (sif.DescriptorInput, error) {
-		return sif.NewDescriptorInput(sif.DataPartition, bytes.NewReader(b),
+		return sif.NewDescriptorInput(
+			sif.DataPartition, bytes.NewReader(b),
 			sif.OptPartitionMetadata(sif.FsSquash, sif.PartOverlay, runtime.GOARCH),
 		)
 	}

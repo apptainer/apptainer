@@ -30,7 +30,7 @@ var Plugin = pluginapi.Plugin{
 		Description: "This is a short example config plugin for Apptainer",
 	},
 	Callbacks: []pluginapi.Callback{
-		(clicallback.ApptainerEngineConfig)(callbackCgroups),
+		clicallback.ApptainerEngineConfig(callbackCgroups),
 	},
 }
 

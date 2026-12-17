@@ -162,7 +162,8 @@ From: continuumio/miniconda3:latest
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs(imagePath, "conda", "info"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "active environment : env"),
 			e2e.ExpectError(e2e.ExactMatch, ""),
 		),

@@ -754,7 +754,7 @@ func (e *EngineOperations) prepareContainerConfig(starterConfig *starter.Config)
 
 		getIDRange := fakerootutil.GetIDRange
 
-		callbackType := (fakerootcallback.UserMapping)(nil)
+		callbackType := fakerootcallback.UserMapping(nil)
 		callbacks, err := plugin.LoadCallbacks(callbackType)
 		if err != nil {
 			return fmt.Errorf("while loading plugins callbacks '%T': %s", callbackType, err)

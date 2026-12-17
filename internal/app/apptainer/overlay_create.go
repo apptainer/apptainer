@@ -35,7 +35,8 @@ const (
 
 // isSigned returns true if the SIF in rw contains one or more signature objects.
 func isSigned(rw sif.ReadWriter) (bool, error) {
-	f, err := sif.LoadContainer(rw,
+	f, err := sif.LoadContainer(
+		rw,
 		sif.OptLoadWithFlag(os.O_RDONLY),
 		sif.OptLoadWithCloseOnUnload(false),
 	)
@@ -67,7 +68,8 @@ func addOverlayToImage(imagePath, overlayPath string) error {
 		arch = runtime.GOARCH
 	}
 
-	di, err := sif.NewDescriptorInput(sif.DataPartition, tf,
+	di, err := sif.NewDescriptorInput(
+		sif.DataPartition, tf,
 		sif.OptPartitionMetadata(sif.FsExt3, sif.PartOverlay, arch),
 	)
 	if err != nil {

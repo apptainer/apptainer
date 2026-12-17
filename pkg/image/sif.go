@@ -77,7 +77,8 @@ func (f *sifFormat) initializer(img *Image, fi os.FileInfo, forExecution bool) e
 	}
 
 	// Load the SIF file
-	fimg, err := sif.LoadContainer(img.File,
+	fimg, err := sif.LoadContainer(
+		img.File,
 		sif.OptLoadWithFlag(flag),
 		sif.OptLoadWithCloseOnUnload(false),
 	)

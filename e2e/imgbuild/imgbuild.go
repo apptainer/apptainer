@@ -1215,12 +1215,14 @@ DEMO=demo=with===equals==signs
 						e2e.WithProfile(e2e.UserProfile),
 						e2e.WithCommand("sif"),
 						e2e.WithArgs("dump", "1", imagePath),
-						e2e.ExpectExit(0,
+						e2e.ExpectExit(
+							0,
 							expects...,
 						),
 					)
 				}),
-				e2e.ExpectExit(tt.exit,
+				e2e.ExpectExit(
+					tt.exit,
 					e2e.ExpectError(e2e.ContainMatch, tt.err),
 				),
 			)
@@ -1682,12 +1684,14 @@ func (c imgBuildTests) buildWithFingerprint(t *testing.T) {
 				os.Remove(defFile)
 			}
 		})
-		c.env.RunApptainer(t,
+		c.env.RunApptainer(
+			t,
 			e2e.AsSubtest(tt.name),
 			e2e.WithProfile(e2e.RootProfile),
 			e2e.WithCommand("build"),
 			e2e.WithArgs("-F", output, defFile),
-			e2e.ExpectExit(tt.exit,
+			e2e.ExpectExit(
+				tt.exit,
 				e2e.ExpectError(e2e.ContainMatch, tt.wantErr),
 			),
 		)
@@ -1874,7 +1878,8 @@ func (c imgBuildTests) buildLibraryHost(t *testing.T) {
 		e2e.PostRun(func(_ *testing.T) {
 			os.Remove(defFile)
 		}),
-		e2e.ExpectExit(255,
+		e2e.ExpectExit(
+			255,
 			e2e.ExpectError(e2e.ContainMatch, "no such host"),
 		),
 	)
@@ -1968,7 +1973,8 @@ echo 'export LEGACY_TEST_ENV=legacy-value' >> $SINGULARITY_ENVIRONMENT
 		e2e.WithProfile(e2e.RootProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs(imagePath, "env"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "TEST_ENV=value"),
 			e2e.ExpectOutput(e2e.ContainMatch, "LEGACY_TEST_ENV=legacy-value"),
 		),
@@ -1980,7 +1986,8 @@ echo 'export LEGACY_TEST_ENV=legacy-value' >> $SINGULARITY_ENVIRONMENT
 		e2e.WithProfile(e2e.RootProfile),
 		e2e.WithCommand("inspect"),
 		e2e.WithArgs("-l", imagePath),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "test-label: value"),
 			e2e.ExpectOutput(e2e.ContainMatch, "legacy-test-label: legacy-value"),
 		),
@@ -2119,7 +2126,8 @@ func (c imgBuildTests) checkBuildFileOwnership(t *testing.T) {
 					"-c",
 					"%G",
 					"/etc/shadow"),
-				e2e.ExpectExit(0,
+				e2e.ExpectExit(
+					0,
 					e2e.ExpectOutput(e2e.ContainMatch, "shadow"),
 				),
 			)
@@ -2150,10 +2158,12 @@ func (c *imgBuildTests) testSIFHeaderAndExecute(t *testing.T) {
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("sif"),
 		e2e.WithArgs("header", path),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "#!/usr/bin/env run-singularity"),
 			e2e.ExpectOutput(e2e.RegexMatch, ".*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}.*"),
-		))
+		),
+	)
 
 	output, err := exec.Command(path, "echo", "-n", "hello").Output()
 	if err != nil {
@@ -2200,7 +2210,8 @@ cat /proc/$$/cmdline`
 		e2e.PostRun(func(_ *testing.T) {
 			os.Remove(defFile)
 		}),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "/bin/busybox"),
 		),
 	)
@@ -2210,7 +2221,8 @@ cat /proc/$$/cmdline`
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("run"),
 		e2e.WithArgs(imagePath),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "/bin/busybox"),
 		),
 	)
@@ -2220,7 +2232,8 @@ cat /proc/$$/cmdline`
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("test"),
 		e2e.WithArgs(imagePath),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "/bin/busybox"),
 		),
 	)

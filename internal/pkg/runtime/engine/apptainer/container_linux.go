@@ -565,7 +565,8 @@ func (c *container) setupImageDriver(system *mount.System, containerPid int) err
 				}
 			}
 
-			opts := fmt.Sprintf("fd=%d,rootmode=%o,user_id=%d,group_id=%d%s",
+			opts := fmt.Sprintf(
+				"fd=%d,rootmode=%o,user_id=%d,group_id=%d%s",
 				fuseRPCFd,
 				rootmode,
 				uid,
@@ -735,7 +736,8 @@ func (c *container) mountImageDriver(params *image.MountParams, _ *mount.System,
 	params.Target = fmt.Sprintf("/dev/fd/%d", fuseFd)
 
 	rootmode := syscall.S_IFDIR & syscall.S_IFMT
-	opts := fmt.Sprintf("fd=%d,rootmode=%o,user_id=%d,group_id=%d,allow_other",
+	opts := fmt.Sprintf(
+		"fd=%d,rootmode=%o,user_id=%d,group_id=%d,allow_other",
 		fuseRPCFd,
 		rootmode,
 		os.Getuid(),
@@ -1105,7 +1107,8 @@ func (c *container) mountImage(mnt *mount.Point, system *mount.System) error {
 				"kernel reported a bad superblock for %s image partition, "+
 					"possible causes are that your kernel doesn't support "+
 					"the compression algorithm or the image is corrupted",
-				mountType)
+				mountType,
+			)
 		}
 		return fmt.Errorf("%s image partition contains a bad superblock (corrupted image ?)", mountType)
 	case syscall.ENODEV:
@@ -3278,7 +3281,8 @@ func (c *container) addFuseMount(system *mount.System) (int, error) {
 		// opening /dev/fuse before is valid in the RPC server,
 		// where the actual mount operation is going to be
 		// executed.
-		opts := fmt.Sprintf("fd=%d,rootmode=%o,user_id=%d,group_id=%d%s",
+		opts := fmt.Sprintf(
+			"fd=%d,rootmode=%o,user_id=%d,group_id=%d%s",
 			fuseMounts[i].Fd,
 			rootmode,
 			uid,

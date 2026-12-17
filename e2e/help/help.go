@@ -71,7 +71,8 @@ func (c ctx) testHelpOciContent(t *testing.T) {
 					t.Fatalf("Failed to run help command on test: %s", tc.name)
 				}
 			}),
-			e2e.ExpectExit(0, testHelpOciContentFn))
+			e2e.ExpectExit(0, testHelpOciContentFn),
+		)
 
 	}
 }
@@ -149,7 +150,8 @@ func (c ctx) testCommands(t *testing.T) {
 						t.Skip("disabled until issue addressed")
 					}
 				}),
-				e2e.ExpectExit(0))
+				e2e.ExpectExit(0),
+			)
 		}
 
 	}
@@ -181,7 +183,8 @@ func (c ctx) testFailure(t *testing.T) {
 					t.Fatalf("While running command:\n%s\nUnexpected success", tt.name)
 				}
 			}),
-			e2e.ExpectExit(0))
+			e2e.ExpectExit(0),
+		)
 	}
 }
 
@@ -247,11 +250,13 @@ func (c ctx) testApptainer(t *testing.T) {
 			}
 		}
 
-		c.env.RunApptainer(t,
+		c.env.RunApptainer(
+			t,
 			e2e.AsSubtest(tt.name),
 			e2e.WithProfile(e2e.UserProfile),
 			e2e.WithArgs(tt.argv...),
-			e2e.ExpectExit(tt.exit,
+			e2e.ExpectExit(
+				tt.exit,
 				printSuccessOrFailureFn,
 				e2e.ExpectOutput(e2e.RegexMatch, `^`+tt.expectedOutput),
 			),

@@ -87,7 +87,8 @@ func readSubid(user *user.User, isUser bool) ([]*Entry, error) {
 				Count:    uint32(r.count),
 				disabled: false,
 				line:     line,
-			})
+			},
+		)
 	}
 	return ret, nil
 }

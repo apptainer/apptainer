@@ -47,7 +47,8 @@ func (c ctx) registryList(t *testing.T) {
 				strings.Join([]string{
 					"URI                     SECURE?",
 					registry + "  ✓",
-				}, "\n"))),
+				}, "\n"),
+			)),
 	)
 
 	c.env.RunApptainer(

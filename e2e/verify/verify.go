@@ -233,7 +233,8 @@ func (c *ctx) verify(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		c.env.RunApptainer(t,
+		c.env.RunApptainer(
+			t,
 			e2e.AsSubtest(tt.name),
 			e2e.PreRun(func(t *testing.T) {
 				if tt.needOCSP && !ocspOk {

@@ -218,7 +218,8 @@ func shouldRun(ctx context.Context, ecl *EclConfig, fp *os.File, kr openpgp.KeyR
 		return false, fmt.Errorf("%s not part of any execgroup", fp.Name())
 	}
 
-	f, err := sif.LoadContainer(fp,
+	f, err := sif.LoadContainer(
+		fp,
 		sif.OptLoadWithFlag(os.O_RDONLY),
 		sif.OptLoadWithCloseOnUnload(false),
 	)

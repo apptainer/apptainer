@@ -148,7 +148,8 @@ func New(r io.Reader, name string, args []string, envs []string, runnerOptions .
 
 	// TODO - update to ExecHandlers, as ExecHandler is deprecated.
 	opts := make([]interp.RunnerOption, 0, 7+len(runnerOptions))
-	opts = append(opts,
+	opts = append(
+		opts,
 		interp.StdIO(os.Stdin, os.Stdout, os.Stderr),
 		interp.ExecHandler(s.internalExecHandler()), //nolint:staticcheck
 		interp.OpenHandler(s.internalOpenHandler()),

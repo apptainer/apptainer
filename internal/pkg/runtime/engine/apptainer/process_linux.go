@@ -346,7 +346,7 @@ func (e *EngineOperations) StartProcess(masterConnFd int) error {
 func (e *EngineOperations) PostStartProcess(_ context.Context, pid int) error {
 	sylog.Debugf("Post start process")
 
-	callbackType := (apptainercallback.PostStartProcess)(nil)
+	callbackType := apptainercallback.PostStartProcess(nil)
 	callbacks, err := plugin.LoadCallbacks(callbackType)
 	if err != nil {
 		return fmt.Errorf("while loading plugins callbacks '%T': %s", callbackType, err)

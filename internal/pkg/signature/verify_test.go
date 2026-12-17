@@ -211,7 +211,8 @@ func Test_verifier_getOpts(t *testing.T) {
 	intermediates := getCertificatePool(t, "intermediate.pem")
 	roots := getCertificatePool(t, "root.pem")
 
-	emptyImage, err := sif.LoadContainerFromPath(filepath.Join("..", "..", "..", "test", "images", "empty.sif"),
+	emptyImage, err := sif.LoadContainerFromPath(
+		filepath.Join("..", "..", "..", "test", "images", "empty.sif"),
 		sif.OptLoadWithFlag(os.O_RDONLY),
 	)
 	if err != nil {
@@ -219,7 +220,8 @@ func Test_verifier_getOpts(t *testing.T) {
 	}
 	defer emptyImage.UnloadContainer()
 
-	oneGroupImage, err := sif.LoadContainerFromPath(filepath.Join("..", "..", "..", "test", "images", "one-group.sif"),
+	oneGroupImage, err := sif.LoadContainerFromPath(
+		filepath.Join("..", "..", "..", "test", "images", "one-group.sif"),
 		sif.OptLoadWithFlag(os.O_RDONLY),
 	)
 	if err != nil {

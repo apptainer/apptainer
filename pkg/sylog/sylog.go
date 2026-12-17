@@ -32,7 +32,7 @@ var (
 	loggerLevel               = InfoLevel
 )
 
-var logWriter = (io.Writer)(os.Stderr)
+var logWriter = io.Writer(os.Stderr)
 
 func init() {
 	l, err := strconv.Atoi(os.Getenv("APPTAINER_MESSAGELEVEL"))

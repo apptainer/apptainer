@@ -545,7 +545,8 @@ func (c actionTests) issue5631(t *testing.T) {
 				if err != nil {
 					t.Fatalf("while creating temporary config file: %s", err)
 				}
-			}),
+			},
+		),
 		e2e.WithCommand("config global"),
 		e2e.WithGlobalOptions("--config", tmpConfig),
 		e2e.WithArgs("--set", "enable fusemount", "no"),
@@ -640,7 +641,8 @@ func (c actionTests) issue5599(t *testing.T) {
 		e2e.WithCommand("exec"),
 		e2e.WithEnv(append(os.Environ(), bindEnv)),
 		e2e.WithArgs("--bind", flagBind, c.env.ImagePath, "/usr/bin/env"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, expectedEnv),
 		),
 	)
@@ -683,7 +685,8 @@ func (c actionTests) issue3501(t *testing.T) {
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs("--mount", "type=bind,source="+tmpDir+",destination=/hidden,nonested", c.env.ImagePath, "/usr/bin/env"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.UnwantedContainMatch, "APPTAINER_BIND=/hidden"),
 		),
 	)
@@ -696,7 +699,8 @@ func (c actionTests) issue3501(t *testing.T) {
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs("--bind", tmpDir+":/visible", "--mount", "type=bind,source="+tmpDir+",destination=/hidden,nonested", c.env.ImagePath, "/usr/bin/env"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "APPTAINER_BIND=/visible"),
 			e2e.ExpectOutput(e2e.UnwantedContainMatch, "/hidden"),
 		),
@@ -713,7 +717,8 @@ func (c actionTests) issue3502(t *testing.T) {
 		e2e.WithProfile(e2e.FakerootProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs(c.env.ImagePath, "whoami"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ExactMatch, "root"),
 		),
 	)
@@ -885,7 +890,8 @@ func (c actionTests) issue1097(t *testing.T) {
 // Verify the generated host user data appended to /etc/passwd
 func (c actionTests) issue1848(t *testing.T) {
 	user := e2e.UserProfile.HostUser(t)
-	expectedPasswdLine := fmt.Sprintf("%s:x:%d:%d:%s:%s:%s",
+	expectedPasswdLine := fmt.Sprintf(
+		"%s:x:%d:%d:%s:%s:%s",
 		user.Name,
 		user.UID,
 		user.GID,
@@ -899,7 +905,8 @@ func (c actionTests) issue1848(t *testing.T) {
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs("docker://rockylinux:8", "tail", "-1", "/etc/passwd"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ExactMatch, expectedPasswdLine),
 		),
 	)
@@ -917,7 +924,8 @@ func (c actionTests) issue1868(t *testing.T) {
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("exec"),
 		e2e.WithArgs("docker://ghcr.io/apptainer/centos_base:7", "bash", "-c", "TZ=UTC date --date 2020-01-01T12:00:00 +%s"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ExactMatch, "1577880000"),
 		),
 	)

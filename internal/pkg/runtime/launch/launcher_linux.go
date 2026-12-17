@@ -1460,7 +1460,7 @@ func (l *Launcher) prepareImage(_ context.Context, insideUserNs bool, image stri
 			convert = true
 			if fileconf.ImageDriver != "" {
 				// load image driver plugins
-				callbackType := (apptainercallback.RegisterImageDriver)(nil)
+				callbackType := apptainercallback.RegisterImageDriver(nil)
 				callbacks, err := plugin.LoadCallbacks(callbackType)
 				if err != nil {
 					sylog.Debugf("Loading plugins callbacks '%T' failed: %s", callbackType, err)
@@ -1578,7 +1578,7 @@ func (l *Launcher) starterInstance(loadOverlay bool, insideUserNs bool, name str
 
 // runPluginCallbacks executes any plugin callbacks to manipulate the engine config passed in
 func runPluginCallbacks(cfg *config.Common) error {
-	callbackType := (clicallback.ApptainerEngineConfig)(nil)
+	callbackType := clicallback.ApptainerEngineConfig(nil)
 	callbacks, err := plugin.LoadCallbacks(callbackType)
 	if err != nil {
 		return fmt.Errorf("while loading plugin callbacks '%T': %w", callbackType, err)
