@@ -45,6 +45,7 @@ Changes since 1.6.x
   APPTAINER_BINDPATH, APPTAINER_MOUNT and APPTAINER_WRITABLE_TMPFS.  In
   particular, note that APPTAINER_BIND is now ignored when running a build
   command.
+- Update minimum go to 1.27.
 
 ## v1.6.x changes
 
