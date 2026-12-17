@@ -175,6 +175,108 @@ func TestParseBindPath(t *testing.T) {
 			},
 		},
 		{
+			name:      "caret",
+			bindpaths: []string{`/a^b,/c^d:/e^f:ro`},
+			want: []BindPath{
+				{
+					Source:      "/a^b",
+					Destination: "/a^b",
+				},
+				{
+					Source:      "/c^d",
+					Destination: "/e^f",
+					Options: map[string]*BindOption{
+						"ro": {},
+					},
+				},
+			},
+		},
+		{
+			name:      "escapedColonDst",
+			bindpaths: []string{`/opt:/a\:b`},
+			want: []BindPath{
+				{
+					Source:      "/opt",
+					Destination: "/a:b",
+				},
+			},
+		},
+		{
+			name:      "escapedColonDstRO",
+			bindpaths: []string{`/opt:/a\:b:ro`},
+			want: []BindPath{
+				{
+					Source:      "/opt",
+					Destination: "/a:b",
+					Options: map[string]*BindOption{
+						"ro": {},
+					},
+				},
+			},
+		},
+		{
+			name:      "escapedColonSrcTwice",
+			bindpaths: []string{`/a\:b\:c:/other`},
+			want: []BindPath{
+				{
+					Source:      "/a:b:c",
+					Destination: "/other",
+				},
+			},
+		},
+		{
+			name:      "escapedColonSrcMultiple",
+			bindpaths: []string{`/a\:b,/tmp`},
+			want: []BindPath{
+				{
+					Source:      "/a:b",
+					Destination: "/a:b",
+				},
+				{
+					Source:      "/tmp",
+					Destination: "/tmp",
+				},
+			},
+		},
+		{
+			name:      "escapedCommaDst",
+			bindpaths: []string{`/opt:/a\,b`},
+			want: []BindPath{
+				{
+					Source:      "/opt",
+					Destination: "/a,b",
+				},
+			},
+		},
+		{
+			name:      "escapedCommaOptionValue",
+			bindpaths: []string{`/s:/d:image-src=/a\,b,ro`},
+			want: []BindPath{
+				{
+					Source:      "/s",
+					Destination: "/d",
+					Options: map[string]*BindOption{
+						"image-src": {Value: "/a,b"},
+						"ro":        {},
+					},
+				},
+			},
+		},
+		{
+			name:      "escapedCommaSrcMultiple",
+			bindpaths: []string{`/a\,b,/tmp`},
+			want: []BindPath{
+				{
+					Source:      "/a,b",
+					Destination: "/a,b",
+				},
+				{
+					Source:      "/tmp",
+					Destination: "/tmp",
+				},
+			},
+		},
+		{
 			name:      "invalidOption",
 			bindpaths: []string{"/opt:/other:invalid"},
 			want:      []BindPath{},

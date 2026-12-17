@@ -45,6 +45,10 @@ Changes since 1.6.x
   APPTAINER_BINDPATH, APPTAINER_MOUNT and APPTAINER_WRITABLE_TMPFS.  In
   particular, note that APPTAINER_BIND is now ignored when running a build
   command.
+- Fix `--bind` parsing. A `^` in a path no longer splits it into two binds.
+  Escaped colons and commas (`\:` and `\,`) now work in the destination as
+  well as the source, and no longer add a stray bind or drop the bind that
+  follows.
 
 ## v1.6.x changes
 
