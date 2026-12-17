@@ -312,21 +312,23 @@ jobs:
           TEST_TYPE: unpriv
         run: ./scripts/ci-docker-run
 
-  rpmbuild-fedora44:
-    name: rpmbuild-fedora44
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Build and test rpm under docker
-        env:
-          OS_TYPE: quay.io/fedora/fedora-bootc
-          OS_VERSION: 44
-          GO_ARCH: linux-amd64
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: ./scripts/ci-docker-run
+#  Temporarily disable fedora44 until go1.27 is available.
+#  Requested in https://bugzilla.redhat.com/show_bug.cgi?id=2602168.
+#  rpmbuild-fedora44:
+#    name: rpmbuild-fedora44
+#    runs-on: ubuntu-22.04
+#    steps:
+#      - uses: actions/checkout@v4
+#        with:
+#          fetch-depth: 0
+#
+#      - name: Build and test rpm under docker
+#        env:
+#          OS_TYPE: quay.io/fedora/fedora-bootc
+#          OS_VERSION: 44
+#          GO_ARCH: linux-amd64
+#          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+#        run: ./scripts/ci-docker-run
 
   rpmbuild-fedora45:
     name: rpmbuild-fedora45
