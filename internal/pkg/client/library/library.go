@@ -107,7 +107,6 @@ func getDownloadConfig() (libClient.Downloader, error) {
 	return libClient.Downloader{
 		Concurrency: concurrency,
 		PartSize:    partSize,
-		BufferSize:  bufferSize,
 	}, nil
 }
 

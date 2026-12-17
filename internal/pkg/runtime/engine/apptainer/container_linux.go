@@ -3363,7 +3363,7 @@ func (c *container) getBindFlags(source string, defaultFlags uintptr) (uintptr, 
 		addFlags, _ = mount.ConvertOptions(e.Options)
 	} else {
 		// clear bits MS_REMOUNT (32) and MS_BIND/ST_RELATIME (4096)
-		addFlags = uintptr(stfs.Flags &^ 4128)
+		addFlags = uintptr(stfs.Flags &^ 4128) // #nosec G115 -- statfs flags are valid mount flag bits.
 	}
 
 	if addFlags&syscall.MS_RDONLY != 0 && defaultFlags&syscall.MS_RDONLY == 0 {

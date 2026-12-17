@@ -192,10 +192,10 @@ func (c *keyserverTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 		tr, ok := c.client.Transport.(*http.Transport)
 		if ok {
-			tr.TLSClientConfig.InsecureSkipVerify = k.Insecure
+			tr.TLSClientConfig.InsecureSkipVerify = k.Insecure // #nosec G402 -- explicitly configured per-keyserver option.
 		}
 
-		resp, err := c.client.Do(cloneReq)
+		resp, err := c.client.Do(cloneReq) // #nosec G704 -- request targets the configured keyserver URI.
 		if err != nil {
 			if i < len(c.keyservers)-1 {
 				continue

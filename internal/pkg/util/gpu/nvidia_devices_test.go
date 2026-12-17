@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -50,7 +51,7 @@ func fakeDriver(t *testing.T) string {
 		}
 		info := "Model: \t\t Tesla P100-SXM2-16GB\nIRQ:   \t\t 47\nGPU UUID: \t " + gpu.uuid +
 			"\nVideo BIOS: \t ??.??.??.??.??\nBus Type: \t PCIe\nDMA Size: \t 47 bits\nDMA Mask: \t 0x7fffffffffff\nBus Location: \t " + gpu.busID +
-			"\nDevice Minor: \t " + string(rune('0'+gpu.minor)) + "\nGPU Excluded:\t " + excluded + "\n"
+			"\nDevice Minor: \t " + strconv.Itoa(gpu.minor) + "\nGPU Excluded:\t " + excluded + "\n"
 		if err := os.WriteFile(filepath.Join(dir, "information"), []byte(info), 0o644); err != nil {
 			t.Fatalf("Could not create file: %v", err)
 		}

@@ -515,6 +515,7 @@ func (c *command) addHelpCommand() {
 
 func (c *command) addEnvironmentCommand() {
 	if c.sifMetadata == nil {
+		//nolint:dupword // The embedded shell script has separate loop terminators.
 		c.script += `
 		for prefix in ${ALL_PATH}; do
 			if [ "${prefix##*/}" = ".singularity.d" ]; then

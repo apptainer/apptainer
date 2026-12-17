@@ -895,7 +895,7 @@ func (l *Launcher) setHome() error {
 	targetUID := l.engineConfig.GetTargetUID()
 	if l.cfg.CustomHome && targetUID != 0 {
 		if targetUID > 500 {
-			if pu, err := user.GetPwUID(uint32(targetUID)); err == nil {
+			if pu, err := user.GetPwUID(uint32(targetUID)); err == nil { // #nosec G115 -- targetUID was validated as uint32 in setTargetIDs.
 				sylog.Debugf("Target UID requested, set home directory to %s", pu.Dir)
 				l.cfg.HomeDir = pu.Dir
 				l.engineConfig.SetCustomHome(true)

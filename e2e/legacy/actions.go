@@ -28,12 +28,14 @@ const containerTestImage = "/test.img"
 
 // run singularity inside singularity legacy container.
 func (c legacyTests) singularityCmd(command string, args ...string) []string {
-	apptainerArgs := []string{
+	apptainerArgs := make([]string, 0, 5+len(args))
+	apptainerArgs = append(
+		apptainerArgs,
 		"--bind", fmt.Sprintf("%s:%s", c.env.ImagePath, containerTestImage),
 		c.env.SingularityImagePath,
 		"singularity",
 		command,
-	}
+	)
 	return append(apptainerArgs, args...)
 }
 

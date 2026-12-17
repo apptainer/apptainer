@@ -58,7 +58,7 @@ func (c actionTests) issue3847(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// Use a private copy so a regression cannot delete the shared image.
-			if err := os.WriteFile(imagePath, original, 0o755); err != nil {
+			if err := os.WriteFile(imagePath, original, 0o755); err != nil { // #nosec G703 -- imagePath is created in the test's temporary directory.
 				t.Fatal(err)
 			}
 			tmpDir, cleanup := e2e.MakeTempDir(t, dir, "tmp-", "")

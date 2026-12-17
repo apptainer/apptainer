@@ -70,7 +70,7 @@ func TestLocalPackerSquashfs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("while reading test file: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(inputDir, testfile), data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(inputDir, testfile), data, 0o644); err != nil { // #nosec G703 -- testfile is a fixed basename under inputDir.
 		t.Fatalf("while writing test file: %v", err)
 	}
 	image := createArchiveFromDir(inputDir, t).Name()

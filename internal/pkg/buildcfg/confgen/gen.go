@@ -236,7 +236,7 @@ func main() {
 	defer outFile.Close()
 
 	// Parse the config.h file
-	inFile, err := os.ReadFile(os.Args[1])
+	inFile, err := os.ReadFile(os.Args[1]) // #nosec G703 -- input path is provided by the build system.
 	if err != nil {
 		fmt.Println(err)
 		return

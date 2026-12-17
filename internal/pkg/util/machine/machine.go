@@ -200,7 +200,7 @@ func ArchFromContainer(container string) string {
 			return nil
 		}
 
-		f, err := os.Open(path)
+		f, err := os.Open(path) // #nosec G122 -- path is discovered while walking the container filesystem.
 		if err != nil {
 			return nil
 		}
