@@ -47,6 +47,24 @@ func (t *RPC) Mount(source string, target string, filesystem string, flags uintp
 	return err
 }
 
+// RemountBind calls the remountbind RPC using the supplied arguments.
+func (t *RPC) RemountBind(target string, flags uintptr) error {
+	arguments := &args.RemountBindArgs{
+		Target:     target,
+		Mountflags: flags,
+	}
+
+	var mountErr error
+
+	err := t.Client.Call(t.Name+".RemountBind", arguments, &mountErr)
+	// RPC communication will take precedence over mount error
+	if err == nil {
+		err = mountErr
+	}
+
+	return err
+}
+
 // Unmount calls the unmount RPC using the supplied arguments.
 func (t *RPC) Unmount(target string, flags int) error {
 	arguments := &args.UnmountArgs{

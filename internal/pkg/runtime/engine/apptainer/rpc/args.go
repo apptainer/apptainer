@@ -45,6 +45,12 @@ type MountArgs struct {
 	Data       string
 }
 
+// RemountBindArgs defines the arguments to remount a bind mount.
+type RemountBindArgs struct {
+	Target     string
+	Mountflags uintptr
+}
+
 // UnmountArgs defines the arguments to unmount.
 type UnmountArgs struct {
 	Target       string

@@ -773,6 +773,9 @@ func (c *container) mountGeneric(mnt *mount.Point, system *mount.System) (err er
 	propagation := mount.HasPropagationFlag(flags)
 	source := mnt.Source
 	dest := ""
+	// set for the remount that follows a bind, which must keep the
+	// restrictions of the mount it remounts
+	bindRemount := false
 
 	if bindMount {
 		if !remount {
@@ -800,6 +803,7 @@ func (c *container) mountGeneric(mnt *mount.Point, system *mount.System) (err er
 			}
 		} else if c.lastMount.dest == mnt.Destination {
 			flags = c.lastMount.flags | flags
+			bindRemount = true
 			c.lastMount.dest = ""
 			c.lastMount.flags = 0
 		}
@@ -878,7 +882,15 @@ mount:
 		}
 	}
 	if err == nil {
-		err = c.rpcOps.Mount(source, dest, mnt.Type, flags, optsString)
+		if bindRemount {
+			// The flags from getBindFlags come from a statfs of the
+			// source before the bind, and the source path may have
+			// changed since: the RPC server merges in the flags of the
+			// mount that was actually bound.
+			err = c.rpcOps.RemountBind(dest, flags)
+		} else {
+			err = c.rpcOps.Mount(source, dest, mnt.Type, flags, optsString)
+		}
 	}
 	if os.IsNotExist(err) {
 		switch tag {
