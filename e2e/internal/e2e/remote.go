@@ -28,7 +28,7 @@ func SetupSystemRemoteFile(t *testing.T, testDir string) {
 		if err != nil {
 			t.Fatalf("while reading %s: %s", orig, err)
 		}
-		if err := os.WriteFile(source, data, 0o644); err != nil {
+		if err := os.WriteFile(source, data, 0o644); err != nil { // #nosec G703 -- source is inside the test directory.
 			t.Fatalf("while creating %s: %s", source, err)
 		}
 		if err := unix.Mount(source, dest, "", unix.MS_BIND, ""); err != nil {

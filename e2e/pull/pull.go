@@ -121,7 +121,8 @@ func (c *ctx) imagePull(t *testing.T, tt testStruct) {
 		e2e.WithDir(tt.workDir),
 		e2e.WithCommand("pull"),
 		e2e.WithArgs(strings.Split(argv, " ")...),
-		e2e.ExpectExit(tt.expectedExitCode))
+		e2e.ExpectExit(tt.expectedExitCode),
+	)
 
 	checkPullResult(t, tt)
 }
@@ -442,7 +443,8 @@ func orasPushNoCheck(path, ref, layerMediaType string) error {
 	ref = strings.TrimPrefix(ref, "//")
 
 	// Get reference to image in the remote
-	ir, err := name.ParseReference(ref,
+	ir, err := name.ParseReference(
+		ref,
 		name.WithDefaultTag(name.DefaultTag),
 		name.WithDefaultRegistry(name.DefaultRegistry),
 	)

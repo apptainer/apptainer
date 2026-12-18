@@ -29,7 +29,7 @@ import (
 // Particularly here no additional privileges are gained as monitor does
 // not need them for wait4 and kill syscalls.
 func (e *EngineOperations) MonitorContainer(pid int, signals chan os.Signal) (syscall.WaitStatus, error) {
-	callbackType := (apptainercallback.MonitorContainer)(nil)
+	callbackType := apptainercallback.MonitorContainer(nil)
 	callbacks, err := plugin.LoadCallbacks(callbackType)
 	if err != nil {
 		return 0, fmt.Errorf("while loading plugins callbacks '%T': %s", callbackType, err)

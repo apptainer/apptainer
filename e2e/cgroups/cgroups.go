@@ -88,7 +88,8 @@ func (c *ctx) instanceStats(t *testing.T, profile e2e.Profile) {
 				e2e.WithProfile(profile),
 				e2e.WithCommand("instance stats"),
 				e2e.WithArgs("--no-stream", instanceName),
-				e2e.ExpectExit(tt.statsErrorCode,
+				e2e.ExpectExit(
+					tt.statsErrorCode,
 					// Header (column spacing varies by content)
 					e2e.ExpectOutput(e2e.ContainMatch, "INSTANCE NAME"),
 					e2e.ExpectOutput(e2e.ContainMatch, "CPU USAGE"),

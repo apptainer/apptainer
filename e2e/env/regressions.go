@@ -57,7 +57,8 @@ func (c ctx) issue5426(t *testing.T) {
 		e2e.WithArgs(sandboxDir, "/bin/sh", "-c", "echo $PATH"),
 		e2e.ExpectExit(
 			0,
-			e2e.ExpectOutput(e2e.ContainMatch, "/canary/path")),
+			e2e.ExpectOutput(e2e.ContainMatch, "/canary/path"),
+		),
 	)
 }
 

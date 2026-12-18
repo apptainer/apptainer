@@ -18,7 +18,7 @@ import (
 )
 
 func main() {
-	fh, err := os.Create(os.Args[1])
+	fh, err := os.Create(os.Args[1]) // #nosec G703 -- output path is provided by the invoking build command.
 	if err != nil {
 		fmt.Println(err)
 		return

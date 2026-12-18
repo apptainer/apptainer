@@ -81,7 +81,7 @@ func HasXDGRuntimeDir() (bool, error) {
 		return false, fmt.Errorf("XDG_RUNTIME_DIR is not set")
 	}
 
-	fi, err := os.Stat(xdgRuntimeEnv)
+	fi, err := os.Stat(xdgRuntimeEnv) // #nosec G703 -- path comes from the user's XDG_RUNTIME_DIR environment variable.
 	if err != nil {
 		return false, fmt.Errorf("XDG_RUNTIME_DIR %q not accessible: %v", xdgRuntimeEnv, err)
 	}

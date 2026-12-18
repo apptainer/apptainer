@@ -105,7 +105,8 @@ func PrintInstanceList(w io.Writer, name, user string, formatJSON bool, showLogs
 	err = enc.Encode(
 		map[string][]instanceInfo{
 			"instances": instances,
-		})
+		},
+	)
 	if err != nil {
 		return fmt.Errorf("could not encode instance list: %v", err)
 	}

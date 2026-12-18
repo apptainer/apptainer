@@ -2232,7 +2232,7 @@ func (c actionTests) fuseMount(t *testing.T) {
 				t.Errorf("could not read ssh private key: %s", err)
 				return
 			}
-			if err := os.WriteFile(userPrivKey, content, 0o600); err != nil {
+			if err := os.WriteFile(userPrivKey, content, 0o600); err != nil { // #nosec G703 -- userPrivKey is under the test's temporary directory.
 				t.Errorf("could not write ssh user private key: %s", err)
 				return
 			}

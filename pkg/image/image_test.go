@@ -361,7 +361,8 @@ func TestAuthorizedOwner(t *testing.T) {
 	// Note that we do not test the "root" case; the privileged cases are
 	// tested in a separate function.
 	tests := make([]ownerGroupTest, 0, 3)
-	tests = append(tests,
+	tests = append(
+		tests,
 		ownerGroupTest{
 			name:       "empty owner list",
 			privileged: false,
@@ -468,7 +469,8 @@ func TestAuthorizedGroup(t *testing.T) {
 	// Note that we do not test the "root" case here, privileged cases are
 	// performed in a separate function.
 	tests := make([]groupTest, 0, 3)
-	tests = append(tests,
+	tests = append(
+		tests,
 		groupTest{
 			name:       "empty group list",
 			privileged: false,

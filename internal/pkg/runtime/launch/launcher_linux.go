@@ -895,7 +895,7 @@ func (l *Launcher) setHome() error {
 	targetUID := l.engineConfig.GetTargetUID()
 	if l.cfg.CustomHome && targetUID != 0 {
 		if targetUID > 500 {
-			if pu, err := user.GetPwUID(uint32(targetUID)); err == nil {
+			if pu, err := user.GetPwUID(uint32(targetUID)); err == nil { // #nosec G115 -- targetUID was validated as uint32 in setTargetIDs.
 				sylog.Debugf("Target UID requested, set home directory to %s", pu.Dir)
 				l.cfg.HomeDir = pu.Dir
 				l.engineConfig.SetCustomHome(true)
@@ -1460,7 +1460,7 @@ func (l *Launcher) prepareImage(_ context.Context, insideUserNs bool, image stri
 			convert = true
 			if fileconf.ImageDriver != "" {
 				// load image driver plugins
-				callbackType := (apptainercallback.RegisterImageDriver)(nil)
+				callbackType := apptainercallback.RegisterImageDriver(nil)
 				callbacks, err := plugin.LoadCallbacks(callbackType)
 				if err != nil {
 					sylog.Debugf("Loading plugins callbacks '%T' failed: %s", callbackType, err)
@@ -1578,7 +1578,7 @@ func (l *Launcher) starterInstance(loadOverlay bool, insideUserNs bool, name str
 
 // runPluginCallbacks executes any plugin callbacks to manipulate the engine config passed in
 func runPluginCallbacks(cfg *config.Common) error {
-	callbackType := (clicallback.ApptainerEngineConfig)(nil)
+	callbackType := clicallback.ApptainerEngineConfig(nil)
 	callbacks, err := plugin.LoadCallbacks(callbackType)
 	if err != nil {
 		return fmt.Errorf("while loading plugin callbacks '%T': %w", callbackType, err)

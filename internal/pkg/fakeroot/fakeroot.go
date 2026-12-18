@@ -244,7 +244,8 @@ func (c *Config) AddUser(username string) error {
 					Count:    validRangeCount,
 					disabled: false,
 					line:     line,
-				})
+				},
+			)
 			return nil
 		}
 	}

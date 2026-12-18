@@ -378,7 +378,7 @@ func (cp *ZypperConveyorPacker) Get(ctx context.Context, b *types.Bundle) error 
 	args = append(args, strings.Fields(include)...)
 
 	// Zypper install command
-	cmd := exec.Command(zypperPath, args...)
+	cmd := exec.Command(zypperPath, args...) // #nosec G702 -- invokes zypper directly without a shell.
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 

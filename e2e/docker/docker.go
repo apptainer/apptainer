@@ -770,7 +770,8 @@ func (c ctx) testDockerCMDQuotes(t *testing.T) {
 		e2e.WithProfile(e2e.UserProfile),
 		e2e.WithCommand("run"),
 		e2e.WithArgs("docker://ghcr.io/apptainer/issue233"),
-		e2e.ExpectExit(0,
+		e2e.ExpectExit(
+			0,
 			e2e.ExpectOutput(e2e.ContainMatch, "Test run"),
 		),
 	)
@@ -915,7 +916,8 @@ func (c ctx) testDockerCMD(t *testing.T) {
 			e2e.WithProfile(e2e.UserProfile),
 			e2e.WithCommand("run"),
 			e2e.WithArgs(cmdArgs...),
-			e2e.ExpectExit(0,
+			e2e.ExpectExit(
+				0,
 				e2e.ExpectOutput(e2e.ExactMatch, tt.expectOutput),
 			),
 		)
@@ -1005,7 +1007,8 @@ func (c ctx) testDockerENTRYPOINT(t *testing.T) {
 			e2e.WithProfile(e2e.UserProfile),
 			e2e.WithCommand("run"),
 			e2e.WithArgs(cmdArgs...),
-			e2e.ExpectExit(0,
+			e2e.ExpectExit(
+				0,
 				e2e.ExpectOutput(e2e.ExactMatch, tt.expectOutput),
 			),
 		)
@@ -1095,7 +1098,8 @@ func (c ctx) testDockerCMDENTRYPOINT(t *testing.T) {
 			e2e.WithProfile(e2e.UserProfile),
 			e2e.WithCommand("run"),
 			e2e.WithArgs(cmdArgs...),
-			e2e.ExpectExit(0,
+			e2e.ExpectExit(
+				0,
 				e2e.ExpectOutput(e2e.ExactMatch, tt.expectOutput),
 			),
 		)

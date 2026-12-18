@@ -308,7 +308,7 @@ func TestGetPassphrase(t *testing.T) {
 	}{
 		{
 			name:      "valid case",
-			input:     "mypassphrase\nmypassphrase\n",
+			input:     "mypassphrase\nmypassphrase\n", //nolint:dupword // Confirmation prompt repeats the passphrase.
 			shallPass: true,
 		},
 		{

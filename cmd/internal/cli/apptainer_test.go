@@ -29,7 +29,7 @@ func TestCreateConfDir(t *testing.T) {
 	bytes := make([]byte, 8)
 	for i := 0; i < 8; i++ {
 		// #nosec G404
-		bytes[i] = byte(65 + rand.Intn(25))
+		bytes[i] = "ABCDEFGHIJKLMNOPQRSTUVWXY"[rand.Intn(25)]
 	}
 	dir := "/tmp/" + string(bytes)
 

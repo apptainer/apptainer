@@ -251,7 +251,8 @@ func makeSIF(sourceDir, sifPath string) error {
 	}
 	defer fp.Close()
 
-	plObjInput, err := sif.NewDescriptorInput(sif.DataPartition, fp,
+	plObjInput, err := sif.NewDescriptorInput(
+		sif.DataPartition, fp,
 		sif.OptObjectName("plugin.so"),
 		sif.OptPartitionMetadata(sif.FsRaw, sif.PartData, runtime.GOARCH),
 	)
@@ -268,7 +269,8 @@ func makeSIF(sourceDir, sifPath string) error {
 	}
 	defer fp.Close()
 
-	plManifestInput, err := sif.NewDescriptorInput(sif.DataGenericJSON, fp,
+	plManifestInput, err := sif.NewDescriptorInput(
+		sif.DataGenericJSON, fp,
 		sif.OptObjectName("plugin.manifest"),
 	)
 	if err != nil {
@@ -277,7 +279,8 @@ func makeSIF(sourceDir, sifPath string) error {
 
 	os.RemoveAll(sifPath)
 
-	f, err := sif.CreateContainerAtPath(sifPath,
+	f, err := sif.CreateContainerAtPath(
+		sifPath,
 		sif.OptCreateWithDescriptors(plObjInput, plManifestInput),
 	)
 	if err != nil {

@@ -752,7 +752,8 @@ func (c ctx) apptainerEnvEval(t *testing.T) {
 			e2e.WithProfile(e2e.UserProfile),
 			e2e.WithCommand("exec"),
 			e2e.WithArgs(cmdArgs...),
-			e2e.ExpectExit(0,
+			e2e.ExpectExit(
+				0,
 				e2e.ExpectOutput(e2e.ExactMatch, tt.expectOutput),
 			),
 		)

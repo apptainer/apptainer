@@ -195,7 +195,8 @@ func nvidiaDeviceNodes(gpus []nvidiaGPU) []nvidiaDeviceNode {
 		minor := strconv.Itoa(gpu.minor)
 		nodes = append(nodes, nvidiaDeviceNode{filepath.Join(devDir, "nvidia"+minor), []string{"-c=" + minor}})
 	}
-	return append(nodes,
+	return append(
+		nodes,
 		nvidiaDeviceNode{filepath.Join(devDir, "nvidia-uvm"), []string{"-u", "-c=0"}},
 		nvidiaDeviceNode{filepath.Join(devDir, "nvidia-uvm-tools"), []string{"-u", "-c=0"}},
 		nvidiaDeviceNode{filepath.Join(devDir, "nvidia-modeset"), []string{"-m"}},

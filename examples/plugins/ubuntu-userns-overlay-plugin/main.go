@@ -28,7 +28,7 @@ var Plugin = pluginapi.Plugin{
 		Description: "Overlay ubuntu driver with user namespace",
 	},
 	Callbacks: []pluginapi.Callback{
-		(apptainercallback.RegisterImageDriver)(ubuntuOvlRegister),
+		apptainercallback.RegisterImageDriver(ubuntuOvlRegister),
 	},
 	Install: setConfiguration,
 }
