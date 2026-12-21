@@ -1,0 +1,642 @@
+diff --git a/include/erofs/config.h b/include/erofs/config.h
+index 95d7e9f..4f0a287 100644
+--- a/include/erofs/config.h
++++ b/include/erofs/config.h
+@@ -36,7 +36,15 @@ struct erofs_configure {
+ 	char c_timeinherit;
+ 	char c_chunkbits;
+ 	char c_dedupe;
++	/*
++	 * Per-file "Processing ..." logging (the previous behaviour).  Kept so
++	 * that --no-progress restores the original per-file output.
++	 */
+ 	bool c_showprogress;
++	/* Render a progress bar (on a TTY) for the total amount of input data. */
++	bool c_progressbar;
++	/* Report progress as bare integer percentages (machine readable). */
++	bool c_percentage;
+ 	bool c_extra_ea_name_prefixes;
+ 	bool c_xattr_name_filter;
+ 
+@@ -68,6 +76,7 @@ struct erofs_configure {
+ };
+ 
+ extern struct erofs_configure cfg;
++extern bool erofs_stdout_tty;
+ 
+ void erofs_init_configure(void);
+ void erofs_show_config(void);
+diff --git a/include/erofs/progress.h b/include/erofs/progress.h
+new file mode 100644
+index 0000000..855d592
+--- /dev/null
++++ b/include/erofs/progress.h
+@@ -0,0 +1,52 @@
++/* SPDX-License-Identifier: GPL-2.0+ OR MIT */
++/*
++ * Copyright (C) 2026 Apptainer
++ */
++#ifndef __EROFS_PROGRESS_H
++#define __EROFS_PROGRESS_H
++
++#ifdef __cplusplus
++extern "C"
++{
++#endif
++
++#include "defs.h"
++
++struct erofs_inode;
++struct erofs_sb_info;
++
++/*
++ * Progress display for mkfs.erofs, modelled on mksquashfs's progress bar.
++ *
++ * Progress is expressed in fs blocks of (uncompressed) source input: the
++ * denominator is the total number of blocks of the files about to be imported
++ * (hard links counted once), the numerator grows as each file's data is read.
++ *
++ * Bar mode (cfg.c_progressbar): a single bar on a TTY, redrawn in place and
++ * finishing at 100%.  Percentage mode (cfg.c_percentage): a bare integer
++ * percentage per step, suitable for machine-readable use (e.g. dialog --gauge)
++ * and usable with --quiet so nothing but the numbers is emitted.
++ *
++ * Neither mode is used unless a block total has been set up via
++ * erofs_progress_setup(); sources without a known total (tar streams, S3,
++ * OCI, rebuild) get no progress output.
++ */
++
++/* Sum the fs blocks of every regular file under @path (honouring the
++ * configured exclude rules and hard links) and arm the progress display with
++ * that total as the denominator.  Call on TTY or percentage display when the
++ * source is a buildable local tree.  Returns the total (0 if not known, in
++ * which case no progress is shown at all). */
++u64 erofs_progress_setup(const char *path, const struct erofs_sb_info *sbi);
++
++/* Account for the completion of one data file and (re)render the progress. */
++void erofs_progress_notify_file(const struct erofs_inode *in);
++
++/* Mark the job as complete: redraw at 100% in place (or emit a final line). */
++void erofs_progress_finish(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif
+diff --git a/lib/Makefile.am b/lib/Makefile.am
+index 5ef2122..ee34b30 100644
+--- a/lib/Makefile.am
++++ b/lib/Makefile.am
+@@ -17,6 +17,7 @@ noinst_HEADERS = $(top_srcdir)/include/erofs_fs.h \
+       $(top_srcdir)/include/erofs/io.h \
+       $(top_srcdir)/include/erofs/list.h \
+       $(top_srcdir)/include/erofs/print.h \
++      $(top_srcdir)/include/erofs/progress.h \
+       $(top_srcdir)/include/erofs/bitops.h \
+       $(top_srcdir)/include/erofs/tar.h \
+       $(top_srcdir)/include/erofs/trace.h \
+@@ -46,7 +47,7 @@ liberofs_la_SOURCES = config.c io.c cache.c super.c inode.c xattr.c exclude.c \
+ 		      compress_hints.c hashmap.c sha256.c blobchunk.c dir.c \
+ 		      fragments.c dedupe.c uuid_unparse.c uuid.c tar.c \
+ 		      block_list.c rebuild.c diskbuf.c bitops.c dedupe_ext.c \
+-		      vmdk.c metabox.c global.c importer.c base64.c
++		      vmdk.c metabox.c global.c importer.c base64.c progress.c
+ 
+ liberofs_la_CFLAGS = -Wall ${libuuid_CFLAGS} -I$(top_srcdir)/include
+ liberofs_la_LIBADD = $(LIBEROFS_LIBS)
+diff --git a/lib/config.c b/lib/config.c
+index 3470812..b9589a2 100644
+--- a/lib/config.c
++++ b/lib/config.c
+@@ -29,6 +29,8 @@ void erofs_init_configure(void)
+ 	cfg.c_dbg_lvl  = EROFS_WARN;
+ 	cfg.c_version  = PACKAGE_VERSION;
+ 	cfg.c_dry_run  = false;
++	cfg.c_progressbar = false;
++	cfg.c_showprogress = true;
+ 	erofs_stdout_tty = isatty(STDOUT_FILENO);
+ }
+ 
+@@ -41,6 +43,9 @@ void erofs_show_config(void)
+ 	erofs_dump("\tc_version:           [%8s]\n", c->c_version);
+ 	erofs_dump("\tc_dbg_lvl:           [%8d]\n", c->c_dbg_lvl);
+ 	erofs_dump("\tc_dry_run:           [%8d]\n", c->c_dry_run);
++	erofs_dump("\tc_showprogress:      [%8d]\n", c->c_showprogress ? 1 : 0);
++	erofs_dump("\tc_progressbar:       [%8d]\n", c->c_progressbar ? 1 : 0);
++	erofs_dump("\tc_percentage:        [%8d]\n", c->c_percentage ? 1 : 0);
+ }
+ 
+ void erofs_exit_configure(void)
+@@ -158,7 +163,9 @@ void erofs_update_progressinfo(const char *fmt, ...)
+ 	char msg[8192];
+ 	va_list ap;
+ 
+-	if (cfg.c_dbg_lvl >= EROFS_INFO || !cfg.c_showprogress)
++	/* per-file "Processing ..." log (cfg.c_showprogress); suppressed when
++	 * verbose, or when the progress bar / percentage takes over. */
++	if (!cfg.c_showprogress || cfg.c_dbg_lvl >= EROFS_INFO)
+ 		return;
+ 
+ 	va_start(ap, fmt);
+diff --git a/lib/inode.c b/lib/inode.c
+index 0547b60..d8b97ce 100644
+--- a/lib/inode.c
++++ b/lib/inode.c
+@@ -20,6 +20,7 @@
+ #include "erofs/diskbuf.h"
+ #include "erofs/inode.h"
+ #include "erofs/xattr.h"
++#include "erofs/progress.h"
+ #include "erofs/exclude.h"
+ #include "erofs/block_list.h"
+ #include "erofs/compress_hints.h"
+@@ -1579,6 +1580,8 @@ static int erofs_mkfs_handle_nondirectory(const struct erofs_mkfs_btctx *btctx,
+ 	}
+ 	if (ret)
+ 		return ret;
++	/* update the progress once the file's data has been written */
++	erofs_progress_notify_file(inode);
+ 	erofs_prepare_inode_buffer(btctx->im, inode);
+ 	erofs_write_tail_end(btctx->im, inode);
+ 	return 0;
+diff --git a/lib/progress.c b/lib/progress.c
+new file mode 100644
+index 0000000..6192130
+--- /dev/null
++++ b/lib/progress.c
+@@ -0,0 +1,309 @@
++// SPDX-License-Identifier: GPL-2.0+ OR MIT
++/*
++ * Copyright (C) 2026 Apptainer
++ *
++ * Progress display for mkfs.erofs, modelled on mksquashfs's progress bar.
++ *
++ * Progress is expressed in fs blocks of (uncompressed) source input: the
++ * denominator is the number of blocks of the files about to be imported, the
++ * numerator grows as each file's data is read.  Hard links are counted once,
++ * both for the denominator and the numerator, so the display reaches 100%
++ * naturally (a hard-linked file's data is written once, then re-linked to it).
++ *
++ * Two renderings:
++ *   - bar: a single bar on a TTY, redrawn in place and finishing at 100%;
++ *   - percentage: a bare integer percentage per step, machine readable
++ *     (e.g. dialog --gauge) and usable with --quiet.
++ *
++ * Neither is used unless erofs_progress_setup() armed a non-zero block total,
++ * which only happens for a local directory source; sources with no up-front
++ * total (tar from a pipe, S3, OCI, rebuild) produce no progress output.
++ *
++ * No mutex or background thread is needed: the data-writer job runs on a
++ * single worker, so the counters below are touched sequentially, and each
++ * render is a plain, fast stdout write.
++ */
++
++#include <stdio.h>
++#include <string.h>
++#include <stdlib.h>
++#include <unistd.h>
++#include <time.h>
++#include <sys/stat.h>
++#include <dirent.h>
++#include <config.h>
++#include "erofs/print.h"
++#include "erofs/config.h"
++#include "erofs/progress.h"
++#include "erofs/internal.h"
++#include "erofs/hashmap.h"
++#include "erofs/exclude.h"
++#ifdef HAVE_SYS_IOCTL_H
++#include <sys/ioctl.h>
++#endif
++
++/* redraw the bar at most once per interval, to keep a big tree responsive */
++#define REDRAW_INTERVAL_NS	(100 * 1000 * 1000)	/* 100 ms */
++
++/* (dev, ino) identity of a file already counted; hard links are counted once */
++struct prog_key {
++	struct hashmap_entry ent;
++	dev_t dev;
++	ino_t ino;
++};
++
++static int prog_key_cmp(const struct prog_key *e1, const struct prog_key *e2,
++			const void *keydata)
++{
++	(void)keydata;
++	return e1->dev != e2->dev || e1->ino != e2->ino;
++}
++
++static bool g_enabled;		/* true when a non-zero block total is armed */
++static struct hashmap g_seen;	/* unique (dev, ino) already counted */
++static u64 g_total;		/* denominator: blocks of the files to import */
++static u64 g_done;		/* numerator: blocks of data read so far */
++static int g_lastpct = -1;	/* last percentage emitted (percentage mode) */
++static int g_frame = -1;	/* last bar frame drawn (bar mode) */
++static bool g_pending;		/* a bar frame is up, not yet newline-terminated */
++static int64_t g_lastdraw;	/* monotonic ns of the last drawn frame */
++
++static int enabled(void)
++{
++	return g_enabled && (cfg.c_progressbar || cfg.c_percentage);
++}
++
++static int64_t now_ns(void)
++{
++	struct timespec ts;
++
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
++}
++
++/* Fixed (non "X" digits) columns of a frame, see draw():
++ * '[' '|' ']' ' ' cur '/' tot ' ' "000" '%' ' '  = 11
++ * plus the digits of current/total (2 * ndigits), handled by bar_width. */
++#define BAR_FIXED	11
++
++static unsigned int ndigits(u64 n)
++{
++	unsigned int d = 1;
++
++	while (n >= 10) {
++		n /= 10;
++		d++;
++	}
++	return d;
++}
++
++/*
++ * Size the bar body so a frame fits the line exactly: the line is
++ * '[' + body(width) + ']' + cur + '/' + tot + " %3d%% " (see draw()).  The
++ * width is fixed for the whole run, so every \r-rewritten frame cleanly
++ * overwrites the previous one.
++ */
++static unsigned int bar_width(void)
++{
++	unsigned int col = 0, fixed, width;
++	unsigned int nd;
++
++#ifdef GWINSZ_IN_SYS_IOCTL
++	{
++		struct winsize ws;
++
++		if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) >= 0)
++			col = ws.ws_col;
++	}
++#endif
++	if (col < 20 || col > 400)
++		col = 80;
++
++	nd = ndigits(g_total);
++	fixed = BAR_FIXED + 2 * nd;
++	width = (col > fixed) ? col - fixed : 0;
++	if (width < 10)
++		width = 10;
++	return width;
++}
++
++/*
++ * Render one frame, overwriting the previous one on the same line, in the
++ * style of mksquashfs:  [===|   ] 1234/4567  27%
++ */
++static void draw(int pct)
++{
++	unsigned int width = bar_width();
++	unsigned int hashes = (unsigned int)pct * width / 100;
++	unsigned int i;
++
++	if (hashes > width)
++		hashes = width;
++
++	printf("\r[");
++	for (i = 0; i < hashes; i++)
++		putchar('=');
++	putchar('|');
++	for (i = 0; i < width - hashes; i++)
++		putchar(' ');
++	printf("] %llu/%llu %3d%% ", (unsigned long long)g_done,
++	       (unsigned long long)g_total, pct);
++	fflush(stdout);
++	g_pending = true;
++}
++
++/* Render a step: one new percentage line, or an in-place bar frame. */
++static void update(bool final)
++{
++	int pct;
++
++	if (!enabled())
++		return;
++
++	pct = (g_total && !final) ? (int)(g_done * 100 / g_total) : 100;
++
++	if (cfg.c_percentage) {
++		/*
++		 * machine readable: one integer per line, only when it
++		 * changes.  This is the --quiet --percentage contract: the
++		 * numbers are the only output.
++		 */
++		if (pct != g_lastpct) {
++			printf("%d\n", pct);
++			fflush(stdout);
++			g_lastpct = pct;
++		}
++	} else if (erofs_stdout_tty) {
++		/*
++		 * bar mode: redraw in place.  Throttle the intermediate
++		 * frames; the final (100%) frame is always drawn and then
++		 * newline-terminated by erofs_progress_finish().
++		 */
++		if (!final && pct == g_frame &&
++		    now_ns() - g_lastdraw < REDRAW_INTERVAL_NS)
++			return;
++		g_frame = pct;
++		g_lastdraw = now_ns();
++		draw(pct);
++	}
++	/*
++	 * non-TTY bar mode: no bar (it would not render); the per-file
++	 * "Processing ..." log (cfg.c_showprogress) reports progress instead.
++	 */
++}
++
++/* Recursively count blocks of the regular files under @path, deduplicating
++ * hard links by (dev, ino) so each unique file is counted exactly once. */
++static u64 precount_blocks(const char *path, unsigned int blksiz)
++{
++	u64 total = 0;
++	DIR *dir;
++	struct dirent *de;
++
++	dir = opendir(path);
++	if (!dir)
++		return 0;
++
++	while (1) {
++		char sub[PATH_MAX];
++
++		errno = 0;
++		de = readdir(dir);
++		if (!de)
++			break;
++		if (strcmp(de->d_name, ".") == 0 ||
++		    strcmp(de->d_name, "..") == 0 ||
++		    erofs_is_exclude_path(path, de->d_name))
++			continue;
++		if (snprintf(sub, sizeof(sub), "%s/%s", path, de->d_name)
++		    >= (int)sizeof(sub))
++			continue;
++		{
++			struct stat st;
++
++			if (lstat(sub, &st))
++				continue;
++			if (S_ISDIR(st.st_mode)) {
++				total += precount_blocks(sub, blksiz);
++			} else if (S_ISREG(st.st_mode)) {
++				struct prog_key *key, *found;
++				unsigned int h;
++
++				/* a hard link already counted? */
++				key = malloc(sizeof(*key));
++				key->dev = st.st_dev;
++				key->ino = st.st_ino;
++				h = memhash(&key->dev,
++					    sizeof(key->dev) + sizeof(key->ino));
++				hashmap_entry_init(&key->ent, h);
++				found = hashmap_get(&g_seen, key, NULL);
++				if (found) {
++					free(key);
++					continue;	/* hard link, counted once */
++				}
++				hashmap_add(&g_seen, key);
++				total += round_up(st.st_size, (u64)blksiz) /
++					   blksiz;
++			}
++		}
++	}
++	closedir(dir);
++	return total;
++}
++
++u64 erofs_progress_setup(const char *path, const struct erofs_sb_info *sbi)
++{
++	struct stat st;
++	unsigned int blksiz;
++
++	if (!cfg.c_progressbar && !cfg.c_percentage)
++		return 0;
++	if (lstat(path, &st) || !S_ISDIR(st.st_mode))
++		return 0;
++
++	if (!g_seen.table)
++		hashmap_init(&g_seen, (hashmap_cmp_fn)prog_key_cmp, 0);
++
++	blksiz = erofs_blksiz(sbi);
++	g_total = precount_blocks(path, blksiz);
++	g_enabled = (g_total != 0);
++	g_done = 0;
++	g_lastpct = -1;
++	g_frame = 0;
++	g_pending = false;
++	g_lastdraw = 0;
++
++	if (g_enabled)
++		update(false);	/* arm the first 0% frame */
++	return g_total;
++}
++
++void erofs_progress_notify_file(const struct erofs_inode *in)
++{
++	if (!g_enabled)
++		return;
++	if (in && S_ISREG(in->i_mode) && in->i_size) {
++		unsigned int blksiz = erofs_blksiz(in->sbi);
++
++		g_done += round_up(in->i_size, blksiz) / blksiz;
++		if (g_done > g_total)
++			g_done = g_total;
++	}
++	update(false);
++}
++
++void erofs_progress_finish(void)
++{
++	if (!enabled() || g_total == 0)
++		return;
++
++	g_done = g_total;	/* render exactly 100% */
++	update(true);
++
++	if (cfg.c_progressbar && !cfg.c_percentage && erofs_stdout_tty &&
++	    g_pending) {
++		putchar('\n');
++		fflush(stdout);
++		g_pending = false;
++	}
++}
+diff --git a/man/mkfs.erofs.1 b/man/mkfs.erofs.1
+index 65ec807..5a60bd5 100644
+--- a/man/mkfs.erofs.1
++++ b/man/mkfs.erofs.1
+@@ -384,8 +384,25 @@ Use extended inodes instead of compact inodes if the file modification time
+ would overflow compact inodes. This is the default. Overrides
+ .BR --ignore-mtime .
+ .TP
++.B "\-\-no-progress"
++Do not display the progress bar.  On a TTY the progress bar is shown by
++default; this restores the previous per-file display (one "Processing..." line
++per file).
++.TP
++.B "\-\-percentage"
++Report progress as an integer percentage, one per line, rather than the full
++progress bar.  Can be used with
++.B dialog --gauge
++and the like.  This mode overrides
++.BR --quiet ,
++so that "mkfs.erofs --quiet --percentage" still yields machine-readable output
++and nothing else.
++.TP
+ .B "\-\-quiet"
+-Quiet execution (do not write anything to standard output.)
++Quiet execution (do not write anything to standard output; the progress bar is
++disabled unless
++.B \-\-percentage
++is also given).
+ .TP
+ .BI "\-\-root-xattr-isize=" #
+ Ensure the inline xattr size of the root directory is # bytes at least.
+diff --git a/mkfs/main.c b/mkfs/main.c
+index 929ce7c..d6a2ad4 100644
+--- a/mkfs/main.c
++++ b/mkfs/main.c
+@@ -14,6 +14,7 @@
+ #include <sys/stat.h>
+ #include <getopt.h>
+ #include "erofs/config.h"
++#include "erofs/progress.h"
+ #include "erofs/print.h"
+ #include "erofs/importer.h"
+ #include "erofs/diskbuf.h"
+@@ -105,6 +106,8 @@ static struct option long_options[] = {
+ 	{"xattr-prefix", required_argument, NULL, 538},
+ 	{"xattr-inode-digest", optional_argument, NULL, 539},
+ 	{"no-compression", no_argument, NULL, 540},
++	{"no-progress", no_argument, NULL, 541},
++	{"percentage", no_argument, NULL, 542},
+ 	{0, 0, 0, 0},
+ };
+ 
+@@ -238,7 +241,9 @@ static void usage(int argc, char **argv)
+ 		"                        (X = f|i|headerball; f=full mode, i=index mode,\n"
+ 		"                                             headerball=file data is omitted in the source stream)\n"
+ 		" --ovlfs-strip=<0,1>    strip overlayfs metadata in the target image (e.g. whiteouts)\n"
+-		" --quiet                quiet execution (do not write anything to standard output.)\n"
++		" --quiet                quiet execution (do not write anything to standard output; progress output is disabled)\n"
++		" --no-progress          no progress bar (restore the per-file \"Processing ...\" log)\n"
++		" --percentage           report progress as an integer percentage of the completed work, one per line (machine readable; still shown with --quiet)\n"
+ #ifndef NDEBUG
+ 		" --random-pclusterblks  randomize pclusterblks for big pcluster (debugging only)\n"
+ 		" --random-algorithms    randomize per-file algorithms (debugging only)\n"
+@@ -1074,6 +1079,8 @@ static int mkfs_parse_options_cfg(struct erofs_importer_params *params,
+ {
+ 	bool has_timestamp = false;
+ 	bool quiet = false;
++	bool no_progress = false;
++	bool percentage = false;
+ 	char *endptr;
+ 	int opt, err;
+ 	long i;
+@@ -1494,6 +1501,12 @@ static int mkfs_parse_options_cfg(struct erofs_importer_params *params,
+ 				return err;
+ 			}
+ 			break;
++		case 541:
++			no_progress = true;
++			break;
++		case 542:
++			percentage = true;
++			break;
+ 		case 'V':
+ 			version();
+ 			exit(0);
+@@ -1549,11 +1562,32 @@ static int mkfs_parse_options_cfg(struct erofs_importer_params *params,
+ 			return err;
+ 	}
+ 
+-	if (quiet) {
++	if (quiet)
+ 		cfg.c_dbg_lvl = EROFS_ERR;
+-		cfg.c_showprogress = false;
++
++	/*
++	 * Resolve the progress display:
++	 *   default         bar on a TTY (overwriting in place), and the
++	 *                   per-file "Processing ..." log on a non-TTY
++	 *   --no-progress   no bar; restore the per-file log everywhere
++	 *   --percentage    machine-readable integer percentages (one per
++	 *                   line); the canonical form is --quiet --percentage,
++	 *                   which suppresses all other output
++	 *   --quiet         suppress all human-readable output
++	 */
++	if (no_progress) {
++		cfg.c_progressbar = false;
++		cfg.c_percentage = false;
++	} else {
++		if (percentage)
++			cfg.c_percentage = true;
++		if (!quiet)
++			cfg.c_progressbar = true;
+ 	}
+ 
++	cfg.c_showprogress = !quiet && !cfg.c_percentage &&
++			     (no_progress || !erofs_stdout_tty);
++
+ 	if (pclustersize_max) {
+ 		if (pclustersize_max < (1U << mkfs_blkszbits) ||
+ 		    pclustersize_max % (1U << mkfs_blkszbits)) {
+@@ -1615,7 +1649,9 @@ static int mkfs_parse_options_cfg(struct erofs_importer_params *params,
+ 
+ static void erofs_mkfs_default_options(struct erofs_importer_params *params)
+ {
+-	cfg.c_showprogress = true;
++	cfg.c_showprogress = true;	/* per-file "Processing ..." log */
++	cfg.c_progressbar = true;	/* bar on a TTY (opt out: --no-progress) */
++	cfg.c_percentage = false;	/* integer percentages (opt in: --percentage) */
+ 	cfg.c_xattr_name_filter = true;
+ #ifdef EROFS_MT_ENABLED
+ 	cfg.c_mt_workers = erofs_get_available_processors();
+@@ -1741,7 +1777,8 @@ static void erofs_mkfs_showsummaries(void)
+ 	char uuid_str[37] = {};
+ 	char *incr = incremental_mode ? "new" : "total";
+ 
+-	if (!(cfg.c_dbg_lvl > EROFS_ERR && cfg.c_showprogress))
++	/* the summary is ordinary output: only --quiet suppresses it */
++	if (cfg.c_dbg_lvl <= EROFS_ERR)
+ 		return;
+ 
+ 	erofs_uuid_unparse_lower(g_sbi.uuid, uuid_str);
+@@ -1931,6 +1968,15 @@ int main(int argc, char **argv)
+ 	}
+ 
+ 	if (source_mode == EROFS_MKFS_SOURCE_LOCALDIR) {
++		/*
++		 * Arm progress only for a local source: the bar is based on the
++		 * total number of input blocks, precomputed here (honouring the
++		 * exclude rules, hard links counted once).  Other sources (tar
++		 * stream, S3, OCI, rebuild) have no up-front total, so
++		 * erofs_progress_setup() no-ops and no progress is shown.
++		 */
++		erofs_progress_setup(cfg.c_src_path, &g_sbi);
++
+ 		err = erofs_load_shared_xattrs_from_path(&g_sbi, cfg.c_src_path,
+ 						mkfscfg.inlinexattr_tolerance);
+ 		if (err) {
+@@ -2101,6 +2147,7 @@ exit:
+ 			  erofs_strerror(err));
+ 		err = 1;
+ 	} else {
++		erofs_progress_finish();
+ 		erofs_update_progressinfo("Build completed.\n");
+ 		erofs_mkfs_showsummaries();
+ 	}

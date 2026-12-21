@@ -9,8 +9,9 @@ Each tarball contains a single top level `apptainer-static-<version>`
 directory with the usual `bin`, `etc`, `libexec`, `share` and `var`
 installation tree. Static builds of the same tools that the rpm and deb
 packages bundle are included in `libexec/apptainer/bin`: `mksquashfs`,
-`unsquashfs`, `squashfuse_ll`, `fuse2fs`, `fuse-overlayfs`, `gocryptfs`,
-`archivemount` and, where it is supported, `proot`. Their versions are
+`unsquashfs`, `squashfuse_ll`, `mkfs.erofs`, `fsck.erofs`, `erofsfuse`,
+`fuse2fs`, `fuse-overlayfs`, `gocryptfs`, `archivemount` and,
+where it is supported, `proot`. Their versions are
 taken from `dist/rpm/apptainer.spec.in`, and they are built with
 `scripts/download-dependencies` and `scripts/compile-dependencies -s`.
 

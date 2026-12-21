@@ -28,6 +28,7 @@ Build-Depends:
  liblz4-dev,
  liblzma-dev,
  libzstd-dev,
+ libdeflate-dev,
  dh-apparmor
 Standards-Version: 3.9.8
 Homepage: http://apptainer.org
