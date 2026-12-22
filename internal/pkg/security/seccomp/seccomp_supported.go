@@ -14,6 +14,7 @@ package seccomp
 import (
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"syscall"
@@ -73,12 +74,30 @@ func hasConditionSupport() bool {
 	return (major > 2) || (major == 2 && minor >= 2) || (major == 2 && minor == 2 && micro >= 1)
 }
 
+// errnoAction returns the libseccomp action for an OCI action. For ActErrno
+// the return code is taken from errnoRet when the profile sets it, otherwise
+// from defaultErrNo.
+func errnoAction(action lseccomp.ScmpAction, errnoRet *uint, defaultErrNo int16) (lseccomp.ScmpAction, error) {
+	if action != lseccomp.ActErrno {
+		return action, nil
+	}
+	if errnoRet == nil {
+		return action.SetReturnCode(defaultErrNo), nil
+	}
+	if *errnoRet > math.MaxInt16 {
+		return action, fmt.Errorf("invalid errno return value %d", *errnoRet)
+	}
+	return action.SetReturnCode(int16(*errnoRet)), nil
+}
+
 // Enabled returns whether seccomp is enabled.
 func Enabled() bool {
 	return true
 }
 
 // LoadSeccompConfig loads seccomp configuration filter for the current process.
+// errNo is the errno returned by ActErrno actions that don't specify one
+// with ErrnoRet (or DefaultErrnoRet for the default action).
 func LoadSeccompConfig(config *specs.LinuxSeccomp, noNewPrivs bool, errNo int16) error {
 	if err := prctl(syscall.PR_GET_SECCOMP, 0, 0, 0, 0); err == syscall.EINVAL {
 		return fmt.Errorf("can't load seccomp filter: not supported by kernel")
@@ -105,8 +124,9 @@ func LoadSeccompConfig(config *specs.LinuxSeccomp, noNewPrivs bool, errNo int16)
 	if !ok {
 		return fmt.Errorf("invalid action '%s' specified", config.DefaultAction)
 	}
-	if scmpDefaultAction == lseccomp.ActErrno {
-		scmpDefaultAction = scmpDefaultAction.SetReturnCode(errNo)
+	scmpDefaultAction, err := errnoAction(scmpDefaultAction, config.DefaultErrnoRet, errNo)
+	if err != nil {
+		return err
 	}
 
 	scmpNativeArch, err := lseccomp.GetNativeArch()
@@ -158,8 +178,9 @@ func LoadSeccompConfig(config *specs.LinuxSeccomp, noNewPrivs bool, errNo int16)
 			if !ok {
 				return fmt.Errorf("invalid action '%s' specified", syscall.Action)
 			}
-			if scmpAction == lseccomp.ActErrno {
-				scmpAction = scmpAction.SetReturnCode(errNo)
+			scmpAction, err := errnoAction(scmpAction, syscall.ErrnoRet, errNo)
+			if err != nil {
+				return err
 			}
 
 			for _, sysName := range syscall.Names {
