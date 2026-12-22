@@ -45,6 +45,8 @@ const (
 	OciTempCacheType = "oci-tmp"
 	// OciBlobCacheType specifies the cache holds OCI blobs (layers) pulled from OCI sources
 	OciBlobCacheType = "blob"
+	// OciBlobSubDir is the directory of individual blobs within the OCI layout.
+	OciBlobSubDir = "blobs/sha256"
 	// ShubCacheType specifies the cache holds images pulled from Singularity Hub
 	ShubCacheType = "shub"
 	// OrasCacheType specifies the cache holds SIF images pulled from Oras sources
@@ -167,6 +169,10 @@ func (h *Handle) GetEntry(cacheType string, hash string) (e *Entry, err error) {
 
 func (h *Handle) CleanCache(cacheType string, dryRun bool, days int) (err error) {
 	dir := h.getCacheTypeDir(cacheType)
+	if cacheType == OciBlobCacheType && days > 0 {
+		// Filter individual blobs by age. A full clean removes the entire layout.
+		dir = filepath.Join(dir, OciBlobSubDir)
+	}
 
 	files, err := os.ReadDir(dir)
 	if (err != nil && os.IsNotExist(err)) || len(files) == 0 {

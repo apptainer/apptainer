@@ -46,6 +46,8 @@ Changes since 1.6.x
   particular, note that APPTAINER_BIND is now ignored when running a build
   command.
 - Update minimum go to 1.27.
+- Fix `apptainer cache clean --days` removing recently downloaded OCI blobs
+  when the directory containing them was older than the specified age.
 
 ## v1.6.x changes
 

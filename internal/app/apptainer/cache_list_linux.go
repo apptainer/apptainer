@@ -85,9 +85,6 @@ func ListApptainerCache(imgCache *cache.Handle, cacheListTypes []string, cacheLi
 	}
 
 	for _, cacheType := range cache.OciCacheTypes {
-		// the type blob is special: 1. there's a
-		// separate counter for it; 2. the cache entries
-		// are actually one level deeper
 		if len(cacheListTypes) > 0 && !slice.ContainsString(cacheListTypes, cacheType) {
 			continue
 		}
@@ -95,7 +92,7 @@ func ListApptainerCache(imgCache *cache.Handle, cacheListTypes []string, cacheLi
 		if err != nil {
 			return err
 		}
-		cacheDir = filepath.Join(cacheDir, "blobs", "sha256")
+		cacheDir = filepath.Join(cacheDir, cache.OciBlobSubDir)
 		blobsCount, blobsSize, err := listTypeCache(cacheListVerbose, cacheType, cacheDir)
 		if err != nil {
 			fmt.Print(err)
