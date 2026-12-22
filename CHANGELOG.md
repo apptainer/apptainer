@@ -50,7 +50,9 @@ Changes since 1.6.x
   `bind path = <src>[:<dst>[:<options>]]`. An empty destination is the same
   as the source, e.g. `bind path = /opt/tools::dev`. `dev` stops Apptainer
   from adding `nodev` to that bind. A `nodev` already set on the host mount
-  is kept, with a warning. `apptainer confgen` now warns when it converts a
+  is kept, with a warning. Any other option in an existing entry is ignored
+  with a warning when a container starts; `apptainer config global --set`
+  refuses to write one. `apptainer confgen` now warns when it converts a
   configuration that sets `trusted bind paths = yes` (from SingularityCE).
 
 ## v1.6.x changes

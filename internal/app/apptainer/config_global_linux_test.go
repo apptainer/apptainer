@@ -40,6 +40,55 @@ func TestGlobalConfigBindPathOptions(t *testing.T) {
 	assert.ErrorContains(t, err, `unsupported mount option "suid"`)
 }
 
+func TestGlobalConfigGroupedBindPaths(t *testing.T) {
+	tests := []struct {
+		name  string
+		op    GlobalConfigOp
+		value string
+		want  []string
+	}{
+		{
+			name:  "unset first grouped entry",
+			op:    GlobalConfigUnset,
+			value: "/a::dev",
+			want:  []string{"/b:/c:dev"},
+		},
+		{
+			name:  "unset second grouped entry",
+			op:    GlobalConfigUnset,
+			value: "/b:/c:dev",
+			want:  []string{"/a::dev"},
+		},
+		{
+			name:  "set existing grouped entry",
+			op:    GlobalConfigSet,
+			value: "/a::dev",
+			want:  []string{"/a::dev", "/b:/c:dev"},
+		},
+		{
+			name:  "set new entry",
+			op:    GlobalConfigSet,
+			value: "/d",
+			want:  []string{"/d", "/a::dev", "/b:/c:dev"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			configFile := filepath.Join(t.TempDir(), "apptainer.conf")
+			// A hand-written line holding two comma-separated entries.
+			conf := []byte("bind path = /a::dev,/b:/c:dev\n")
+			assert.NilError(t, os.WriteFile(configFile, conf, 0o644))
+
+			err := GlobalConfig([]string{"bind path", tt.value}, configFile, false, tt.op)
+			assert.NilError(t, err)
+			c, err := apptainerconf.Parse(configFile)
+			assert.NilError(t, err)
+			assert.DeepEqual(t, c.BindPath, tt.want)
+		})
+	}
+}
+
 func TestGlobalConfigUnsupportedBindPathOption(t *testing.T) {
 	configFile := filepath.Join(t.TempDir(), "apptainer.conf")
 	assert.NilError(t, os.WriteFile(configFile, []byte("bind path = /data:/data:ro\n"), 0o644))
