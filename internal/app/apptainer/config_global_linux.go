@@ -107,10 +107,24 @@ func GlobalConfig(args []string, configFile string, dry bool, op GlobalConfigOp)
 		return err
 	}
 
+	// A configuration line may hold several comma-separated values, such as
+	// "bind path = /a::dev,/b". Split them the way GetConfig does, so each
+	// value can be compared, set or unset on its own.
+	if existing, ok := directives[directive]; ok {
+		split := []string{}
+		for _, dv := range existing {
+			for _, v := range apptainerconf.SplitDirectiveValue(directive, dv) {
+				if v != "" {
+					split = append(split, v)
+				}
+			}
+		}
+		directives[directive] = split
+	}
+
 	values := []string{}
 	if value != "" {
-		for _, v := range strings.Split(value, ",") {
-			va := strings.TrimSpace(v)
+		for _, va := range apptainerconf.SplitDirectiveValue(directive, value) {
 			if va != "" {
 				if contains(values, va) {
 					continue
@@ -124,6 +138,13 @@ func GlobalConfig(args []string, configFile string, dry bool, op GlobalConfigOp)
 	case GlobalConfigSet:
 		if len(values) == 0 {
 			return fmt.Errorf("you must specify a value for directive %q", directive)
+		}
+		if directive == "bind path" {
+			for _, v := range values {
+				if _, err := apptainerconf.ParseBindPath(v); err != nil {
+					return err
+				}
+			}
 		}
 
 		if _, ok := directives[directive]; ok {

@@ -75,6 +75,38 @@ func (t *Methods) Mount(arguments *args.MountArgs, mountErr *error) (err error) 
 	return
 }
 
+// keptMountFlags are the restrictions a bind remount never clears. The
+// statfs ST_* values of these flags equal their MS_* mount flags.
+const keptMountFlags = unix.ST_RDONLY | unix.ST_NOSUID | unix.ST_NODEV | unix.ST_NOEXEC
+
+// RemountBind remounts the bind mount at Target with Mountflags plus the
+// restrictions (ro, nosuid, nodev, noexec) the mount already has. The flags
+// are read from, and the remount applied through, one file descriptor, so
+// the remount cannot clear a restriction of the mount it changes even if
+// the path is swapped meanwhile.
+func (t *Methods) RemountBind(arguments *args.RemountBindArgs, mountErr *error) (err error) {
+	mainthread.Execute(func() {
+		*mountErr = remountBind(arguments.Target, arguments.Mountflags)
+	})
+	return
+}
+
+func remountBind(target string, flags uintptr) error {
+	fd, err := unix.Open(target, unix.O_PATH|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+
+	var stfs unix.Statfs_t
+	if err := unix.Fstatfs(fd, &stfs); err != nil {
+		return err
+	}
+	flags |= uintptr(stfs.Flags & keptMountFlags)
+
+	return unix.Mount("", fmt.Sprintf("/proc/self/fd/%d", fd), "", flags|unix.MS_REMOUNT|unix.MS_BIND, "")
+}
+
 // Unmount performs an unmount with the specified arguments.
 func (t *Methods) Unmount(arguments *args.UnmountArgs, unmountErr *error) (err error) {
 	mainthread.Execute(func() {
