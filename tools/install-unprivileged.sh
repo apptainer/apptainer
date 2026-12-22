@@ -195,9 +195,9 @@ case $1 in
 	    OSSPLIT=false
 	    ;;
 	suse16|opensuse-leap)
-	    OSREPOURL="https://download.opensuse.org/distribution/leap/16.0/repo/oss/$ARCH"
-	    EPELREPOURL="https://download.opensuse.org/repositories/network:/cluster/16.0/$ARCH"
-	    EXTRASREPOURL="https://download.opensuse.org/repositories/filesystems/16.0/$ARCH"
+	    OSREPOURL="https://download.opensuse.org/distribution/leap/16.1/repo/oss/$ARCH"
+	    EPELREPOURL="https://download.opensuse.org/repositories/network:/cluster/16.1/$ARCH"
+	    EXTRASREPOURL="https://download.opensuse.org/repositories/filesystems/16.1/$ARCH"
 	    OSSPLIT=false
 	    ;;
 	suse15)
@@ -368,8 +368,13 @@ elif [[ "$DIST" == suse20* ]] || [ "$DIST" = "opensuse-tumbleweed" ]; then
 	fi
 	EXTRASUTILS=""
 	EPELUTILS=""
-elif [ "$DIST" = "suse15" ] || [ "$DIST" = "opensuse-leap" ]; then
+elif [ "$DIST" = "suse15" ] || [ "$DIST" = "suse16" ] || [ "$DIST" = "opensuse-leap" ]; then
 	OSUTILS="$OSUTILS squashfs libtalloc2 libprotobuf-c1 liblzo2-2 liblz4-1 libzstd1 libfuse3-3 $EPELUTILS"
+        if [ "$DIST" != "suse15" ]; then
+            # libsubid5 is also available in 16.1, was default in 16.0,
+            # but hopefully not used anymore
+            OSUTILS="$OSUTILS libsubid6"
+        fi
 	if $NEEDSFUSE2FS; then
 		EXTRASUTILS="$EXTRASUTILS libext2fs2 libfuse2 fuse2fs"
 	fi
