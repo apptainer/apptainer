@@ -70,6 +70,11 @@ type readerFunc func(p []byte) (n int, err error)
 
 func (rf readerFunc) Read(p []byte) (n int, err error) { return rf(p) }
 
+type readCloser struct {
+	io.Reader
+	io.Closer
+}
+
 // ProgressCallback is a function that provides progress information copying from a Reader to a Writer
 type ProgressCallback func(int64, bool, io.Reader, io.Writer) error
 
@@ -92,7 +97,9 @@ func ProgressBarCallback(ctx context.Context) ProgressCallback {
 			bar.Abort(true)
 			return err
 		}
-		defer bodyProgress.Close()
+		if closer, ok := r.(io.Closer); ok {
+			defer closer.Close()
+		}
 
 		written, err := CopyWithContext(ctx, w, bodyProgress)
 		if err != nil {
@@ -158,7 +165,10 @@ func (dpb *DownloadProgressBar) ProxyReader(r io.Reader) io.ReadCloser {
 		}
 		return io.NopCloser(r)
 	}
-	return rc
+	if closer, ok := r.(io.Closer); ok {
+		return readCloser{Reader: rc, Closer: closer}
+	}
+	return io.NopCloser(rc)
 }
 
 func (dpb *DownloadProgressBar) IncrBy(n int) {

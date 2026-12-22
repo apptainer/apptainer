@@ -68,7 +68,7 @@ func (t *RoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 		body, pErr := bar.ProxyReader(resp.Body)
 		if pErr == nil {
 			t.barSizes = append(t.barSizes, barSize{bar, resp.ContentLength})
-			resp.Body = body
+			resp.Body = readCloser{Reader: body, Closer: resp.Body}
 		} else {
 			bar.Abort(true)
 		}
