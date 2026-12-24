@@ -118,6 +118,26 @@ jobs:
       - name: Check License Changes
         run: git diff --exit-code -- LICENSE_DEPENDENCIES.md
 
+  docker:
+    name: docker
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build Apptainer Docker image
+        run: |
+          docker build -f dist/docker/Dockerfile \
+            --build-arg GOLANG_VERSION="$(scripts/get-min-go-version)" \
+            -t apptainer:ci .
+
+      - name: Test Apptainer Docker image
+        run: |
+          docker run --rm --privileged \
+            -v "$PWD/e2e/testdata/busybox_amd64.sif:/busybox.sif:ro" \
+            apptainer:ci apptainer exec /busybox.sif /bin/true
+
   debbuild-debian12:
     name: debbuild-debian12
     runs-on: ubuntu-22.04
