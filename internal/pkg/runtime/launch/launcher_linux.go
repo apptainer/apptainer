@@ -1472,8 +1472,8 @@ func (l *Launcher) prepareImage(_ context.Context, insideUserNs bool, image stri
 					}
 				}
 				driver := imgutil.GetDriver(fileconf.ImageDriver)
-				if driver != nil && driver.Features()&imgutil.SquashFeature != 0 {
-					// the image driver indicates support for squashfs so let's
+				if driver != nil && (driver.Features()&imgutil.SquashFeature != 0 || driver.Features()&imgutil.ErofsFeature != 0) {
+					// the image driver indicates support for squashfs or erofs so let's
 					// proceed with the image driver without conversion
 					convert = false
 				}
