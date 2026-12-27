@@ -98,10 +98,12 @@ type File struct {
 	AllowContainerEncrypted   bool     `default:"yes" authorized:"yes,no" directive:"allow container encrypted"`
 	AllowContainerSquashfs    bool     `default:"yes" authorized:"yes,no" directive:"allow container squashfs"`
 	AllowContainerExtfs       bool     `default:"yes" authorized:"yes,no" directive:"allow container extfs"`
+	AllowContainerErofs       bool     `default:"yes" authorized:"yes,no" directive:"allow container erofs"`
 	AllowContainerDir         bool     `default:"yes" authorized:"yes,no" directive:"allow container dir"`
 	AllowSetuidMountEncrypted bool     `default:"yes" authorized:"yes,no" directive:"allow setuid-mount encrypted"`
 	AllowSetuidMountSquashfs  string   `default:"iflimited" authorized:"yes,no,iflimited" directive:"allow setuid-mount squashfs"`
 	AllowSetuidMountExtfs     bool     `default:"no" authorized:"yes,no" directive:"allow setuid-mount extfs"`
+	AllowSetuidMountErofs     string   `default:"iflimited" authorized:"yes,no,iflimited" directive:"allow setuid-mount erofs"`
 	SyncWritableExtfs         bool     `default:"no" authorized:"yes,no" directive:"sync writable extfs"`
 	AlwaysUseNv               bool     `default:"no" authorized:"yes,no" directive:"always use nv"`
 	UseNvCCLI                 bool     `default:"no" authorized:"yes,no" directive:"use nvidia-container-cli"`
@@ -417,6 +419,7 @@ allow container encrypted = {{ if eq .AllowContainerEncrypted true }}yes{{ else 
 # Allow use of non-SIF image formats
 allow container squashfs = {{ if eq .AllowContainerSquashfs true }}yes{{ else }}no{{ end }}
 allow container extfs = {{ if eq .AllowContainerExtfs true }}yes{{ else }}no{{ end }}
+allow container erofs = {{ if eq .AllowContainerErofs true }}yes{{ else }}no{{ end }}
 allow container dir = {{ if eq .AllowContainerDir true }}yes{{ else }}no{{ end }}
 
 # ALLOW SETUID-MOUNT ${TYPE}: [see specific types below]
@@ -464,6 +467,21 @@ allow container dir = {{ if eq .AllowContainerDir true }}yes{{ else }}no{{ end }
 # this option is enabled in setuid mode. That is why this option defaults to
 # "no".  Change it at your own risk.
 {{ if eq .AllowSetuidMountExtfs false}}# {{ end }}allow setuid-mount extfs = {{ if eq .AllowSetuidMountExtfs true}}yes{{ else }}no{{ end }}
+#
+# ALLOW SETUID-MOUNT EROFS: [yes/no/iflimited]
+# DEFAULT: iflimited
+# Allow mounting of erofs filesystem types by the kernel in setuid mode,
+# both inside and outside of SIF files.  If set to "no", a FUSE-based
+# alternative will be used, the same one used in unprivileged user namespace
+# mode.  If set to "iflimited" (the default), then if either a LIMIT CONTAINER
+# option is used above or the Execution Control List (ECL) feature is activated
+# in ecl.toml, this setting will be treated as "yes", and otherwise it will be
+# treated as "no".
+# WARNING: like the squashfs and extfs kernel filesystems, the erofs kernel
+# driver has historically had relevant kernel CVEs that take a long time for
+# vendors to patch.  See the ALLOW SETUID-MOUNT SQUASHFS option above for a
+# fuller explanation of the risk.
+{{ if eq .AllowSetuidMountErofs "iflimited"}}# {{ end }}allow setuid-mount erofs = {{ .AllowSetuidMountErofs }}
 
 # SYNC WRITABLE EXTFS: [BOOL]
 # DEFAULT: no

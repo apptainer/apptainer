@@ -133,6 +133,12 @@ type Options struct {
 	ReqAuthFile string
 	// Extra arguments for mksquashfs
 	MksquashfsArgs string
+	// UseErofs, when true, builds a SIF whose root fs is erofs instead
+	// of the default squashfs.
+	UseErofs bool
+	// MkerofsArgs, extra arguments to pass to mkfs.erofs when building
+	// a SIF with an erofs root fs.
+	MkerofsArgs string
 	// Which Platform to use when retrieving images for the build
 	Platform ggcr.Platform
 	// Reproducible build
