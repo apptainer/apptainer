@@ -43,6 +43,7 @@ var scmpArchMap = map[specs.Arch]lseccomp.ScmpArch{
 	specs.ArchPPC64LE:     lseccomp.ArchPPC64LE,
 	specs.ArchS390:        lseccomp.ArchS390,
 	specs.ArchS390X:       lseccomp.ArchS390X,
+	specs.ArchRISCV64:     lseccomp.ArchRISCV64,
 }
 
 var scmpActionMap = map[specs.LinuxSeccompAction]lseccomp.ScmpAction{
