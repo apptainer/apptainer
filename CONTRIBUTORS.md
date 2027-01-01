@@ -143,6 +143,7 @@
 - Vanessa Sochat <vsoch@users.noreply.github.com>
 - Westley Kurtzer <westley@sylabs.io>, <westleyk@nym.hush.com>
 - Xu Yang <jasonyangshadow@gmail.com>
+- Yang Wang <wangyang25@otcaix.iscas.ac.cn>
 - Yannick Cote <y@sylabs.io>, <yhcote@gmail.com>
 - Yaroslav Halchenko <debian@onerussian.com>
 - Yinuo Chen <ynchen2829@utexas.edu>
