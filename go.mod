@@ -20,7 +20,7 @@ require (
 	github.com/cenkalti/backoff/v4 v4.3.0
 	github.com/containernetworking/cni v1.3.1
 	github.com/containernetworking/plugins v1.10.0
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/cyphar/filepath-securejoin v0.7.0
 	github.com/docker/cli v29.10.2+incompatible
 	github.com/docker/distribution v2.8.3+incompatible
