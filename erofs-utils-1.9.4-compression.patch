@@ -1,0 +1,102 @@
+diff --git a/configure.ac b/configure.ac
+index 25a4892..f338c71 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -149,8 +149,7 @@ AC_ARG_WITH(zlib,
+ 
+ AC_ARG_WITH(libdeflate,
+    [AS_HELP_STRING([--with-libdeflate],
+-      [Enable and build with libdeflate inflate support @<:@default=disabled@:>@])], [],
+-      [with_libdeflate="no"])
++      [Enable and build with libdeflate inflate support @<:@default=auto@:>@])])
+ 
+ AC_ARG_WITH(libzstd,
+    [AS_HELP_STRING([--with-libzstd],
+diff --git a/man/mkfs.erofs.1 b/man/mkfs.erofs.1
+index 65ec807..62bd0cc 100644
+--- a/man/mkfs.erofs.1
++++ b/man/mkfs.erofs.1
+@@ -61,6 +61,13 @@ and separated by colons.  See the output of
+ .B mkfs.erofs \-\-help
+ for a listing of the algorithms that \fBmkfs.erofs\fR is compiled with
+ and what their respective level ranges are.
++If no algorithm is given, data compression is enabled by default at
++zlib (DEFLATE) level 9 (the same default as \fBmksquashfs\fR). Use
++.B \-\-no-compression
++to disable compression entirely.
++.TP
++.BI "\-\-no-compression"
++Disable data compression, overriding the built-in default.
+ .TP
+ .BI "\-\-zD\fR[\fP=<0|1>\fR]\fP"
+ Used to enable directory compression: 0=disable, 1=enable. If the optional
+diff --git a/mkfs/main.c b/mkfs/main.c
+index 929ce7c..bf4b8cb 100644
+--- a/mkfs/main.c
++++ b/mkfs/main.c
+@@ -105,6 +105,7 @@ static struct option long_options[] = {
+ 	{"MZ", optional_argument, NULL, 537},
+ 	{"xattr-prefix", required_argument, NULL, 538},
+ 	{"xattr-inode-digest", optional_argument, NULL, 539},
++	{"no-compression", no_argument, NULL, 540},
+ 	{0, 0, 0, 0},
+ };
+ 
+@@ -143,7 +144,8 @@ static void usage(int argc, char **argv)
+ 		" -x#                   set xattr tolerance to # (< 0, disable xattrs; default 2)\n"
+ 		" -zX[,level=Y]         X=compressor (Y=compression level, Z=dictionary size, optional)\n"
+ 		"    [,dictsize=Z]      alternative compressors can be separated by colons(:)\n"
+-		"    [:...]             supported compressors and their option ranges are:\n",
++		"    [:...]             supported compressors and their option ranges are:\n"
++		"                       (data compression is enabled by default; disable with --no-compression)\n",
+ 		argv[0], EROFS_WARN);
+ 	while ((s = z_erofs_list_available_compressors(&i)) != NULL) {
+ 		const char spaces[] = "                         ";
+@@ -298,6 +300,7 @@ static struct erofs_tarfile erofstar = {
+ 	.global.xattrs = LIST_HEAD_INIT(erofstar.global.xattrs)
+ };
+ static bool incremental_mode;
++static bool no_compression;
+ static u8 metabox_algorithmid;
+ 
+ #ifdef S3EROFS_ENABLED
+@@ -1494,6 +1497,9 @@ static int mkfs_parse_options_cfg(struct erofs_importer_params *params,
+ 				return err;
+ 			}
+ 			break;
++		case 540:
++			no_compression = true;
++			break;
+ 		case 'V':
+ 			version();
+ 			exit(0);
+@@ -1506,6 +1512,29 @@ static int mkfs_parse_options_cfg(struct erofs_importer_params *params,
+ 		}
+ 	}
+ 
++	if (!no_compression && mkfscfg.total_zcfgs == 0) {
++		/*
++		 * Default to DEFLATE compression at level 9, matching the
++		 * squashfs-tools default.  Use libdeflate as the encoder when
++		 * it's available (it's faster), otherwise the built-in deflate.
++		 * The on-disk format is identical either way.  Skipped when a
++		 * compression algorithm is already given (e.g. via -z/-m), and
++		 * can be disabled with --no-compression.
++		 */
++#if HAVE_LIBDEFLATE
++		static char def_alg[] = "libdeflate";
++#else
++		static char def_alg[] = "deflate";
++#endif
++		struct z_erofs_paramset *zset = &mkfscfg.zcfgs[0];
++
++		zset->alg = def_alg;
++		zset->clevel = 9;
++		zset->dict_size = 0;
++		zset->extraopts = NULL;
++		mkfscfg.total_zcfgs = 1;
++	}
++
+ 	if (cfg.c_blobdev_path && cfg.c_chunkbits < mkfs_blkszbits) {
+ 		erofs_err("--blobdev must be used together with --chunksize");
+ 		return -EINVAL;
