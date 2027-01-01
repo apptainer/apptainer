@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/apptainer/apptainer/e2e/internal/e2e"
@@ -77,6 +78,13 @@ func (c ctx) testSecurityUnpriv(t *testing.T) {
 			name:       "SecComp_true",
 			argv:       []string{"true"},
 			opts:       []string{"--security", "seccomp:./security/testdata/seccomp-profile.json"},
+			preFn:      require.Seccomp,
+			expectExit: 0,
+		},
+		{
+			name:       "SecComp_DefaultProfile",
+			argv:       []string{"true"},
+			opts:       []string{"--security", "seccomp:" + filepath.Join(buildcfg.SYSCONFDIR, "apptainer", "seccomp-profiles", "default.json")},
 			preFn:      require.Seccomp,
 			expectExit: 0,
 		},

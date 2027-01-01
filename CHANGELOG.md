@@ -9,6 +9,7 @@ For older changes see the [archived Singularity change log](https://github.com/a
 
 Changes since 1.6.x
 
+- Fix riscv64 support in the `--security seccomp` option.
 - Support administrator drop-ins in `/etc/apptainer/conf.d/*.conf`. Apptainer
   reads them in filename order after `apptainer.conf`. The last file that
   sets a directive supplies all its values. An empty assignment clears
